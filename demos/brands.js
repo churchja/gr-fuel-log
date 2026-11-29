@@ -140,6 +140,23 @@ module.exports = {
       .brandbar { background: #063980; margin: calc(-1 * max(14px, env(safe-area-inset-top, 0px))) -16px 0; padding: 10px 16px; border: 0; } .brandbar span { color: #c7d6ee; }
       .brandbar img { height: 20px; } .signin .brandmark img, .brandmark img { height: 34px; }`,
   },
+  // Integrated Engineering (read Nov 28, 2026). Built at Jason's request for a second approach after their first "not now".
+  ie: {
+    lookOnly: true, title: "Integrated Engineering", site: "https://performancebyie.com",
+    logo: "https://performancebyie.com/cdn/shop/files/logo_x54_2x_b81995ec-10d1-46b9-a653-5aa22ae1f0c5_small@2x.png?v=1743432674",
+    scheme: "dark", screens: ["welcome", "pump", "history", "about"],
+    fonts: "family=Barlow:wght@400;500;600;700",
+    partner: { ...base("Integrated Engineering", "Integrated Engineering"), id: "ie", storageKey: "ie",
+      contact: { phone: "801-484-2021", website: "https://performancebyie.com", info: "sales@performancebyie.com" },
+      promo: { items: [{ name: "IE TrueFlex sensor kit", url: "https://performancebyie.com", models: ["grc"] }, { name: "IE POWERlink", url: "https://performancebyie.com", models: ["grc"] }] } },
+    css: `:root { --bg: #0b0b0b; --surface: #171717; --sunken: #232323; --ink: #f1efee; --muted: #a7a5a3; --line: #2e2e2e; --dash: #3d3d3d; --accent: #f0461c; --accent-ink: #ffffff; --accent-text: #ff7a55; --highlight: #3a1a10;
+        --go: #f0461c; --go-ink: #ffffff; --go-edge: #f0461c; --readout: #000000; --readout-ink: #ffffff; --readout-text: #f1efee; --brand: #f0461c; --promo-bg: #000000;
+        --good: #3fd2a4; --good-bg: #10302a; --warn: #f2a66c; --warn-bg: #382315; --danger: #ff7088; --danger-bg: #3c1520; --low: #8fb3ff; --high: #ff8a8a;
+        --display: Barlow, "Segoe UI", sans-serif; --body: Barlow, "Segoe UI", sans-serif; color-scheme: dark; }
+      h1, h2, .btn.primary { text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+      .dark, .readout { border: 1px solid #2e2e2e; }
+      .brandbar img { height: 30px; } .signin .brandmark img, .brandmark img { height: 52px; }`,
+  },
   // Batch 3 (read Nov 25, 2026). Their cars aren't in the app either. COBB Tuning's site blocks automated visits, so it isn't here.
   eflex: {
     mockup: true, lookOnly: true, title: "eFlexFuel", site: "https://eflexfuel.com",
