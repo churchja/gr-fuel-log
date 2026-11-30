@@ -20,6 +20,6 @@ h1, h2, .btn.primary { text-transform: uppercase; letter-spacing: .02em; font-we
 .brandbar img { height: 16px; } .signin .brandmark img, .brandmark img { height: 24px; }
 /* The look holds on a phone set to dark: undo the app's dark-mode chip text. */
 .chip.low, .chip.high, .chip.danger { color: #fff; } .chip.target { color: var(--go-ink); }
-.preview-ribbon { background: var(--brand); color: #fff; font: 500 13px/1.3 var(--body); text-align: center; padding: max(6px, env(safe-area-inset-top, 0px)) 12px 6px; }
+.preview-ribbon { background: var(--brand); color: #fff; font: 500 13px/1.3 var(--body); text-align: center; padding: max(6px, env(safe-area-inset-top, 0px)) 12px 6px; max-width: 560px; margin: 0 auto; }
 .preview-ribbon a { color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 body.signin #app { min-height: calc(100svh - 30px); }

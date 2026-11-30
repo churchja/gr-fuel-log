@@ -15,7 +15,8 @@
 <link rel="stylesheet" href="../../app.css?v=39">
 <link rel="stylesheet" href="../partner.css?v=2">
 <style>
-  .preview-ribbon { background: var(--brand); color: #fff; font: 500 13px/1.3 var(--body); text-align: center; padding: max(6px, env(safe-area-inset-top, 0px)) 12px 6px; }
+  /* As wide as the app's column, like the logo bar and the product bar below it. */
+  .preview-ribbon { background: var(--brand); color: #fff; font: 500 13px/1.3 var(--body); text-align: center; padding: max(6px, env(safe-area-inset-top, 0px)) 12px 6px; max-width: 560px; margin: 0 auto; }
   .preview-ribbon a { color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
   body.signin #app { min-height: calc(100svh - 30px); }
 </style>
