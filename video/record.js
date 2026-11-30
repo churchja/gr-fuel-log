@@ -96,6 +96,7 @@ async function record(browser, brand, shapeName) {
     if (brand.id === "lp1") { await tap(app.locator("[data-k=model][data-v=grc]")); await app.locator("[data-k=year]").first().waitFor(); await hold(600 * k3); }
     await tap(app.locator("[data-k=year][data-v='2024']")); await hold(900 * k3);
     if (brand.id === "lp1") { await tap(app.locator("[data-k=pkg][data-v=kit]")); await hold(600 * k3); }
+    await tap(app.locator("[data-k=pumps][data-v=two]")); await hold(500 * k3);
     await glide(app.locator("#c-e85"));
     await tap(app.locator("#c-e85")); await app.locator('.srow:has-text("911 Tek Dr")').waitFor(); await hold(1700 * k3);
     await tap(app.locator('.srow:has-text("911 Tek Dr")')); await app.locator("text=Set up your car").waitFor(); await hold(900 * k3);

@@ -37,7 +37,7 @@ async function run(browser, id) {
   await page.waitForSelector("text=Set up your car");
   await page.click("[data-k=model][data-v=grc]"); await page.waitForSelector("[data-k=year]"); await page.click("[data-k=year][data-v='2024']");
   await page.click("#c-e85"); await page.waitForSelector('.srow:has-text("911 Tek Dr")'); await page.click('.srow:has-text("911 Tek Dr")');
-  await page.waitForSelector("text=Set up your car"); await page.click("button:has-text('Save and start')"); await page.waitForSelector("h1:has-text('Pump plan')");
+  await page.waitForSelector("text=Set up your car"); await page.click("[data-k=pumps][data-v=two]"); await page.click("button:has-text('Save and start')"); await page.waitForSelector("h1:has-text('Pump plan')");
   await page.reload(); await page.waitForSelector(".svc-note");
   await page.fill("#dte", "34"); await page.fill("#sensor", "38");
   await page.waitForFunction(() => /gal/.test(document.querySelector("#readout").innerText));

@@ -82,3 +82,6 @@ t("address: route numbers", sa("2000 US 41 N Henderson KY") === '{"street":"2000
 t("address: street alone is tidied, not split", sa("813 N St Joseph Ave") === '{"street":"813 N St Joseph Ave","city":null,"state":null,"postcode":null}' && C.splitAddress("w ventura boulevard").street === "W Ventura Blvd" && C.splitAddress("Parkway Dr").street === "Parkway Dr" && C.splitAddress("Main Ct").state === null, sa("w ventura boulevard"));
 const cs = C.cleanStation("Cheveron", "Victoria");
 t("clean station: suggestion and missing number", cs.suggest === "Chevron" && cs.needsNumber && cs.label === "Cheveron · Victoria" && C.cleanStation("Shell", "4951 Eldorado Pkwy").needsNumber === false, cs);
+// Fuel left at a miles-to-empty reading: the car's learned line, the starting one before that, never past the tank
+t("fuel left: learned line", Math.abs(C.fuelLeft(35, { dte_a: 0.95, dte_b: 20.4 }, 13.2) - 2.666) < 0.001 && Math.abs(C.fuelLeft(35, null, 13.2) - 2.7) < 1e-9 && C.fuelLeft(400, null, 13.2) === 13.2, C.fuelLeft(35, { dte_a: 0.95, dte_b: 20.4 }, 13.2));
+t("fuel left: the plan uses the same number", Math.abs(C.plan({ dte: 35, sensor: 40, target: 40, tuneLimit: 50, e85: 70, e85Sd: 2, gasEth: 10, car: { dte_a: 0.95, dte_b: 20.4 }, tank: 13.2 }).R - C.fuelLeft(35, { dte_a: 0.95, dte_b: 20.4 }, 13.2)) < 1e-9, null);

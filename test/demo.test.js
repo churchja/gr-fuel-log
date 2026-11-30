@@ -29,7 +29,7 @@ const W = path.resolve(__dirname, ".."), BRANDS = require("../demos/brands");
     await page.click("[data-act=previewStart]"); await page.waitForSelector("text=Set up your car");
     await page.click("[data-k=model][data-v=grc]"); await page.waitForSelector("[data-k=year]"); await page.click("[data-k=year][data-v='2024']");
     await page.click("#c-e85"); await page.waitForSelector('.srow:has-text("911 Tek Dr")'); await page.click('.srow:has-text("911 Tek Dr")');
-    await page.waitForSelector("text=Set up your car"); await page.click("button:has-text('Save and start')"); await page.waitForSelector("h1:has-text('Pump plan')");
+    await page.waitForSelector("text=Set up your car"); await page.click("[data-k=pumps][data-v=two]"); await page.click("button:has-text('Save and start')"); await page.waitForSelector("h1:has-text('Pump plan')");
     const d = await page.evaluate((k) => ({ fills: window.__preview.data().fills.length, stored: !!sessionStorage.getItem(k), promo: document.querySelectorAll("#promo .half a").length }), `${id}-demo-v1`);
     await page.fill("#dte", "34"); await page.waitForFunction(() => /gal/.test(document.querySelector("#readout").innerText));
     expect(d.fills === 12 && d.stored && d.promo >= 2, "the sample log, its own storage or the product bar is missing");

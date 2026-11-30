@@ -58,7 +58,7 @@ const W = path.resolve(__dirname, "..");
   await page.fill("#c-forum", "grc_preview");
   await shot("setup");
   const pickedNote = await page.locator("#toast").innerText();
-  await page.click("button:has-text('Save and start')"); await page.waitForSelector("h1:has-text('Pump plan')");
+  await page.click("[data-k=pumps][data-v=two]"); await page.click("button:has-text('Save and start')"); await page.waitForSelector("h1:has-text('Pump plan')");
   // Saving replaces the "Station set · Undo" note, so it doesn't cover the pump plan with nothing left to undo
   const savedNote = await page.locator("#toast").innerText();
   log("2b note before save:", pickedNote.replace(/\n+/g, " "), "| after:", savedNote.replace(/\n+/g, " "));
@@ -115,7 +115,7 @@ const W = path.resolve(__dirname, "..");
   await go("about", "text=E85 stations as of");
   const about = await text();
   log("8 about:", about.slice(0, 300));
-  expect(/Version 41/.test(about) && /Call 815-345-3035/.test(about), "About page wrong");
+  expect(/Version 42/.test(about) && /Call 815-345-3035/.test(about), "About page wrong");
 
   // 9 A reload keeps the tab's preview; Start over wipes it
   await page.reload(); await page.waitForSelector(".brandbar");
@@ -133,7 +133,7 @@ const W = path.resolve(__dirname, "..");
   await page.click("[data-k=trans][data-v=at]");
   await page.click("#c-e85"); await page.waitForSelector('.srow:has-text("800 NW Hwy")');
   await page.click('.srow:has-text("800 NW Hwy")'); await page.waitForSelector("text=Set up your car");
-  await page.click("button:has-text('Save and start')"); await page.waitForSelector("h1:has-text('Pump plan')");
+  await page.click("[data-k=pumps][data-v=two]"); await page.click("button:has-text('Save and start')"); await page.waitForSelector("h1:has-text('Pump plan')");
   const pump86 = await text(), d86 = await page.evaluate(() => window.__preview.data());
   log("10 GR86 pump:", pump86.slice(0, 300));
   log("   oil change logged at", d86.oil_changes[0].odometer, "on", d86.oil_changes[0].date, "| last fill", d86.fills[11].odometer, "| station", d86.my_stations[0].display_name, "E" + Math.round(d86.my_stations[0].value));

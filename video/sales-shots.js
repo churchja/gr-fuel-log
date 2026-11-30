@@ -17,7 +17,7 @@ async function setUp(page) {
   await page.click("[data-k=year][data-v='2024']"); await page.click("[data-k=pkg][data-v=kit]");
   await page.click("#c-e85"); await page.waitForSelector('.srow:has-text("911 Tek Dr")');
   await page.click('.srow:has-text("911 Tek Dr")'); await page.waitForSelector("text=Set up your car");
-  await page.click("button:has-text('Save and start')"); await page.waitForSelector("h1:has-text('Pump plan')");
+  await page.click("[data-k=pumps][data-v=two]"); await page.click("button:has-text('Save and start')"); await page.waitForSelector("h1:has-text('Pump plan')");
   await page.reload(); await page.waitForSelector("h1:has-text('Pump plan')");
   await page.evaluate(() => document.fonts.ready);
 }

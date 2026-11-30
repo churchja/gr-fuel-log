@@ -11,7 +11,7 @@
   const num = C.num;
   const today = () => new Date().toLocaleDateString("en-CA");
   const fmtDate = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
-  const APP_VERSION = 41, APP_DATE = "2026-11-30"; // bump with the ?v= numbers in index.html and sw.js
+  const APP_VERSION = 42, APP_DATE = "2026-11-30"; // bump with the ?v= numbers in index.html and sw.js
   const fmtShort = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
   const money = (x) => x === null || x === undefined ? "—" : "$" + Number(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const miles = (x) => Math.round(x).toLocaleString("en-US");
@@ -118,7 +118,7 @@
     else if (P && S.partnerStatus !== "approved") html = vPartnerPending();
     else if (S.picker) html = vPicker();
     else if (needsSetup()) html = vCar(true);
-    else html = banners() + ({ pump: vPump, log: vLog, history: vHistory, community: vCommunity, more: vMore, service: vService, learned: vLearned, car: () => vCar(false), about: vAbout, admin: vAdmin, station: vStation }[S.view])();
+    else html = banners() + ({ pump: () => (onePump() ? vFill() : vPump()), log: () => (S.form && S.form.one ? vFill() : vLog()), history: vHistory, community: vCommunity, more: vMore, service: vService, learned: vLearned, car: () => vCar(false), about: vAbout, admin: vAdmin, station: vStation }[S.view])();
     if (P && S.user && approved()) html = brandBar() + html; // the partner's logo on every screen
     document.body.classList.toggle("signin", !S.user || (S.profile && !approved()));
     app.innerHTML = html;
@@ -128,10 +128,11 @@
     if (S.view === "pump" && approved() && !S.picker) renderReadout();
   }
   function renderTabs() {
-    const tab = { pump: "pump", log: "log", history: "history", community: "community", station: "community" }[S.view] || "more";
+    const tab = { pump: "pump", log: onePump() ? "pump" : "log", history: "history", community: "community", station: "community" }[S.view] || "more";
     const tabs = $("#tabs");
     if (!tabs.querySelector("nav")) tabs.innerHTML = `${P && P.promo ? `<div class="promo" id="promo"></div>` : ""}<nav aria-label="Sections"></nav>`;
-    tabs.querySelector("nav").innerHTML = [["pump", "Pump"], ["log", "Log"], ["history", "History"], ["community", "Community"], ["more", "More"]]
+    tabs.querySelector("nav").innerHTML = (onePump() ? [["pump", "Fill"], ["history", "History"], ["community", "Community"], ["more", "More"]]
+      : [["pump", "Pump"], ["log", "Log"], ["history", "History"], ["community", "Community"], ["more", "More"]])
       .map(([id, label]) => `<a href="#${id}" aria-current="${tab === id ? "page" : "false"}">${icon(id === "log" ? "log" : id)}<span>${label}</span></a>`).join("");
     if (P && P.promo) renderPromo();
   }
@@ -176,7 +177,7 @@
     if (S.offline) out.push(`<div class="banner info">You're offline. The pump plan still works; saving waits for a connection.</div>`);
     // Confirmations show in the bottom bar only, so the page doesn't jump. An Undo already showing stays.
     if (S.flash) { const el = $("#toast"); if (!(el && !el.hidden && toast.fn)) toast(S.flash); S.flash = ""; }
-    if (S.view === "pump") out.push(afterAskHtml(), serviceNoteHtml());
+    if (S.view === "pump") out.push(onePump() ? "" : afterAskHtml(), serviceNoteHtml());
     return out.join("");
   }
 
@@ -387,9 +388,13 @@
   function previewOdo(dte) {
     const fills = [...S.fills].filter((x) => num(x.odometer) !== null).sort((a, b) => String(a.date).localeCompare(String(b.date)) || Number(a.odometer) - Number(b.odometer));
     if (fills.length < 2) return "";
-    const first = fills[0], last = fills[fills.length - 1], car = S.car || {};
-    const gal = fills.slice(1).reduce((a, x) => a + (x.stops || []).reduce((b, st) => b + (Number(st.gallons) || 0), 0), 0);
-    const mpg = gal ? (Number(last.odometer) - Number(first.odometer)) / gal : 23.5;
+    const last = fills[fills.length - 1], car = S.car || {};
+    // Since the last fill the car has run on that fill's fuel, so use the log's mileage on the same fuel: the miles after
+    // each such fill over the gallons that refilled them.
+    const fuel = (x) => [...new Set((x.stops || []).map((st) => st.kind))].sort().join("+"), galOf = (x) => (x.stops || []).reduce((b, st) => b + (Number(st.gallons) || 0), 0);
+    const pairs = fills.slice(0, -1).map((x, i) => [x, fills[i + 1]]), same = pairs.filter(([x]) => fuel(x) === fuel(last));
+    const use = same.length ? same : pairs, miles = use.reduce((a, [x, y]) => a + Number(y.odometer) - Number(x.odometer), 0), gal = use.reduce((a, [, y]) => a + galOf(y), 0);
+    const mpg = gal ? miles / gal : 23.5;
     const left = (num(car.dte_a) ?? 0.95) + (num(dte) ?? 30) / (num(car.dte_b) || 20.4);
     return String(Math.round(Number(last.odometer) + Math.max(0, V.tank(carModel()) - left) * mpg));
   }
@@ -403,11 +408,13 @@
         f.planGal = { e85: p.e85gal.toFixed(1), gas: "~" + p.gas.toFixed(1) }; }
       if (S.pump.which === "other") { f.stops[0].station = S.pump.other ? S.pump.other.name : ""; f.stops[0].station_id = S.pump.other ? S.pump.other.id : ""; }
     }
-    if (inPreview()) f.odometer = previewOdo(f.dte);
+    if (onePump()) { f.one = true; f.target = null; f.stops = [blankStop("e85")]; }
+    if (inPreview()) { f.odometer = previewOdo(f.dte); f.autoOdo = !!f.odometer; }
     return f;
   }
   function editForm(fill) {
-    return { id: fill.id, date: fill.date, odometer: String(fill.odometer ?? ""), noOdo: num(fill.odometer) === null, dte: fill.dte ?? "", sensor_before: fill.sensor_before ?? "", sensor_after: fill.sensor_after ?? "",
+    return { id: fill.id, one: onePump() && (fill.stops || []).length <= 1, showEth: num(fill.sensor_before) !== null || num(fill.sensor_after) !== null,
+      date: fill.date, odometer: String(fill.odometer ?? ""), noOdo: num(fill.odometer) === null, dte: fill.dte ?? "", sensor_before: fill.sensor_before ?? "", sensor_after: fill.sensor_after ?? "",
       full: fill.full !== false, notes: fill.notes || "", target: fill.target ?? S.settings.target, plan: fill.plan || null, confirmDelete: false, error: "",
       stops: (fill.stops || []).map((st) => ({ ...blankStop(st.kind || "e85"), ...st, gallons: st.gallons ?? "", price: st.price ?? "", total: st.total ?? "", ethanol: st.ethanol ?? (st.kind === "gas" ? null : ""), totalManual: st.total !== null && st.total !== undefined, note: "", noteKind: "", hl: {}, image: null })) };
   }
@@ -441,6 +448,76 @@
     return c ? { text: c.text, warn: !c.ok } : { text: "", warn: false };
   }
   function updateOdoHint() { const el = $("#f-odo-hint"); if (!el) return; const h = odoHint(); el.textContent = h.text; el.className = h.warn ? "small note-warn" : "small muted"; }
+  // ---------- fill (one pump) ----------
+  // One screen for owners who fill from one pump: what the tank should take, then the fill itself. Editing a one-pump
+  // fill from History uses the same form, without the estimate.
+  function fillEstimate() {
+    const f = S.form, st = f && f.stops[0], dte = num(f && f.dte);
+    if (!st || dte === null || dte < 0) return null;
+    const tank = V.tank(carModel()), left = C.fuelLeft(dte, S.car, tank), gal = Math.max(0, tank - left), price = stationPrice(st);
+    return { dte, left, gal, price, cost: price ? gal * price.value : null, learned: !!(S.car && num(S.car.dte_n) >= 3) };
+  }
+  // The pump price to expect: the latest one members logged at this station, else this owner's own last one there.
+  function stationPrice(st) {
+    const fuel = st.kind === "e85" ? "E85" : st.kind === "gas" ? `${st.grade || S.settings.gasGrade} octane` : null;
+    if (!fuel || !st.station) return null;
+    const card = st.station_id ? (S.known || []).find((c) => String(c.id) === String(st.station_id)) : null;
+    const fu = card && (card.fuels || []).find((x) => x.fuel === fuel && num(x.price));
+    if (fu) return { value: num(fu.price), who: "members" };
+    const same = (x) => x.kind === st.kind && (st.station_id ? x.station_id === st.station_id : x.station === st.station) && num(x.price);
+    const mine = [...S.fills].sort((a, b) => String(b.date).localeCompare(String(a.date))).flatMap((x) => x.stops || []).find(same);
+    return mine ? { value: num(mine.price), who: "you" } : null;
+  }
+  function fillEstHtml() {
+    const e = fillEstimate(), st = S.form.stops[0], fuel = st.kind === "e85" ? "E85" : st.kind === "gas" ? "gas" : "fuel";
+    if (!e) return `<div class="line"><span class="k">To fill</span><span class="v">— gal</span></div><p class="small soft">Enter miles to empty for the gallons and cost to expect.</p>`;
+    const priceTxt = e.price ? `At $${e.price.value.toFixed(2)} a gallon, ${e.price.who === "members" ? `the latest ${fuel} price members logged here` : `your last ${fuel} price here`}. ` : "";
+    const leftTxt = e.learned ? `About ${e.left.toFixed(1)} gal are left at ${e.dte} miles to empty, learned from your fills.`
+      : `About ${e.left.toFixed(1)} gal should be left at ${e.dte} miles to empty. The app learns your car's real number from your fills.`;
+    return `<div class="line"><span class="k">To fill</span><span class="v">~${e.gal.toFixed(1)} gal</span></div>
+      ${e.cost !== null ? `<div class="line"><span class="k">About</span><span class="v mid">${money(e.cost)}</span></div>` : ""}
+      <p class="small soft">${priceTxt}${leftTxt}</p>`;
+  }
+  function updateFillEst() {
+    const el = $("#fillEst"); if (!el || !S.form) return;
+    el.innerHTML = fillEstHtml(); el.classList.toggle("idle", !fillEstimate());
+    const g = $("#ga0"), e = fillEstimate(); if (g) g.placeholder = e ? "~" + e.gal.toFixed(1) : "";
+  }
+  function vFill() {
+    if (S.view === "pump" && (!S.form || S.form.id || !S.form.one)) S.form = newForm();
+    const f = S.form, home = !f.id;
+    if (!f.stops.length) f.stops.push(blankStop("e85"));
+    const eth = f.showEth ? `<div class="grid2">
+          <label class="field" for="f-before">Ethanol % before<input id="f-before" type="number" min="0" max="100" inputmode="decimal" data-f="sensor_before" value="${esc(f.sensor_before)}"></label>
+          <label class="field" for="f-after">Ethanol % after<input id="f-after" type="number" min="0" max="100" inputmode="decimal" data-f="sensor_after" value="${esc(f.sensor_after)}" placeholder="Once it settles"></label></div>
+        <p class="small muted">From your car's gauge or a scan tool. With both readings, the app measures this station's E85 itself.</p>`
+      : `<button type="button" class="link" data-act="showEth" style="justify-self:start">Add ethanol readings (optional)</button>`;
+    return `<header class="head"><div class="stack">${home ? `<span class="eyebrow">${P ? esc(P.name) : "GR Fuel Log"}</span>` : ""}<h1>${home ? "Fill up" : "Edit fill"}</h1></div></header>
+      <form class="gap" data-form="saveFill" novalidate>
+        <section class="card">
+          <div class="grid2">
+            <label class="field" for="f-dte">Miles to empty<input id="f-dte" type="number" min="0" inputmode="decimal" data-f="dte" value="${esc(f.dte)}" placeholder="35"></label>
+            <label class="field" for="f-odo">Odometer<input id="f-odo" type="number" min="0" inputmode="decimal" data-f="odometer" value="${esc(f.odometer)}"${home && lastFill() ? ` placeholder="Last: ${miles(lastFill().odometer)}"` : ""} aria-describedby="f-odo-hint"></label>
+          </div>
+          ${(() => { const h = odoHint(); return `<p id="f-odo-hint" class="small ${h.warn ? "note-warn" : "muted"}" aria-live="polite">${esc(h.text)}</p>`; })()}
+          <label class="field" for="f-date">Date<input id="f-date" type="date" data-f="date" value="${esc(f.date)}" required></label>
+        </section>
+        ${home ? `<section class="dark readout${fillEstimate() ? "" : " idle"}" id="fillEst" aria-live="polite">${fillEstHtml()}</section>` : ""}
+        <section class="card">
+          <div class="head"><h2>At the pump</h2><span class="small muted">${S.settings.receiptMode === "off" ? "" : "Photos are read, then discarded"}</span></div>
+          <div id="stops" class="gap">${f.stops.map(stopHtml).join("")}</div>
+          <label class="check" for="f-full"><input id="f-full" type="checkbox" data-f="full" ${f.full ? "checked" : ""}>Filled to full</label>
+          ${eth}
+          <label class="field" for="f-notes">Notes<textarea id="f-notes" data-f="notes" rows="2">${esc(f.notes)}</textarea></label>
+        </section>
+        <p class="small muted" id="f-summary">${esc(formSummary())}</p>
+        ${f.error ? `<p class="note-err" role="alert">${esc(f.error)}</p>` : ""}
+        <div class="row"><button class="btn primary grow" type="submit" data-busy>Save fill</button>${home ? "" : `<button type="button" class="btn" data-act="cancelFill">Cancel</button>`}</div>
+        ${f.id ? (f.confirmDelete ? `<div class="confirm"><span class="grow">Delete this fill for good?</span><button type="button" class="btn danger" data-act="deleteFill">Delete</button><button type="button" class="btn" data-act="keepFill">Keep it</button></div>`
+          : `<button type="button" class="btn danger" data-act="askDeleteFill">Delete this fill</button>`) : ""}
+      </form>`;
+  }
+
   function vLog() {
     const f = S.form;
     return `<header class="head"><h1>${f.id ? "Edit fill" : "Log a fill"}</h1><span class="chip target">Target E${esc(f.target)}</span></header>
@@ -481,7 +558,7 @@
     const quota = S.quota ? Math.max(0, S.quota.daily_limit - S.quota.used_today) : null;
     const claudeOk = mode !== "phone" && mode !== "off";
     return `<div class="stop" data-i="${i}">
-      <div class="head stop-head"><b>Stop ${i + 1}</b><button type="button" class="link" data-act="askRemoveStop" data-i="${i}">Remove</button></div>
+      ${S.form.one ? "" : `<div class="head stop-head"><b>Stop ${i + 1}</b><button type="button" class="link" data-act="askRemoveStop" data-i="${i}">Remove</button></div>`}
       ${S.form.confirmStop === i ? (() => { const g = num(st.gallons), t = num(st.total) ?? (g !== null && num(st.price) !== null ? g * num(st.price) : null); const what = [g !== null ? `${g.toFixed(2)} gal` : "", t !== null ? money(t) : ""].filter(Boolean).join(", ");
         return `<div class="confirm" role="alert"><span class="grow">Delete stop ${i + 1}${what ? ` (${what})` : ""}?</span><button type="button" class="btn danger" data-act="removeStop" data-i="${i}">Delete</button><button type="button" class="btn" data-act="keepStop">Keep</button></div>`; })() : ""}
       <div class="seg" role="group" aria-label="Fuel for stop ${i + 1}">${kinds.map(([k, l]) => `<button type="button" data-act="stopKind" data-i="${i}" data-k="${k}" aria-pressed="${st.kind === k}">${esc(l)}</button>`).join("")}</div>
@@ -502,7 +579,7 @@
       ${st.offerClaude && claudeOk && st.image ? `<button type="button" class="btn dark" data-act="claudeRead" data-i="${i}" ${st.busy || quota === 0 ? "disabled" : ""}>Read it with Claude <span class="small" style="color:var(--readout-soft)">· ${quota === null ? "" : quota + " left today"}</span></button>` : ""}
     </div>`;
   }
-  function renderStops() { const el = $("#stops"); if (el) el.innerHTML = S.form.stops.map(stopHtml).join(""); updateSummary(); }
+  function renderStops() { const el = $("#stops"); if (el) el.innerHTML = S.form.stops.map(stopHtml).join(""); updateSummary(); updateFillEst(); }
   function formSummary() {
     const t = C.stopTotals({ stops: cleanStops(S.form.stops) }, S.settings);
     if (!t.gallons) return "";
@@ -512,6 +589,7 @@
   function updateSummary() { const el = $("#f-summary"); if (el) el.textContent = formSummary(); }
   // The pump plan's gallons, shown faded in the first stop of that fuel as a reminder.
   function planGalHint(i) {
+    if (S.form && S.form.one) { const e = fillEstimate(); return e ? ` placeholder="~${e.gal.toFixed(1)}"` : ""; }
     const f = S.form, st = f && f.stops[i], g = f && f.planGal && st ? f.planGal[st.kind] : null;
     if (!g || f.stops.findIndex((x) => x.kind === st.kind) !== i) return "";
     return ` placeholder="${esc(g)}" aria-description="Pump plan: ${esc(g.replace("~", "about "))} gallons"`;
@@ -549,7 +627,7 @@
     if (dte !== null && dte < 0) return fail("Miles to empty can't be negative.");
     if (dte !== null && dte >= 1000) return fail("Check the miles to empty. It's 1,000 or more.");
     const stops = cleanStops(f.stops);
-    if (!stops.length) return fail("Add the gallons for at least one pump stop.");
+    if (!stops.length) return fail(f.one ? "Enter the gallons." : "Add the gallons for at least one pump stop.");
     if (stops.some((s) => s.gallons === null)) return fail("Every pump stop needs its gallons.");
     if (stops.some((s) => s.gallons < 0 || (s.price !== null && s.price < 0) || (s.total !== null && s.total < 0))) return fail("Gallons, prices and totals can't be negative.");
     if (stops.some((s) => s.kind === "other" && (s.ethanol === null || s.ethanol < 0 || s.ethanol > 100))) return fail("Enter the ethanol % for each Other fuel stop.");
@@ -669,7 +747,9 @@
   // ---------- history ----------
   function vHistory() {
     const rows = C.deriveRows(S.fills, S.settings);
-    if (!rows.length) return `<h1>History</h1><section class="card"><p class="muted">No fills yet. Log your first one from the Log tab and it shows up here with its blend, cost and cost per mile.</p><a class="btn primary" href="#log">Log a fill</a></section>`;
+    if (!rows.length) return onePump() ? `<h1>History</h1><section class="card"><p class="muted">No fills yet. Log your first one from the Fill tab and it shows up here with its gallons, cost and cost per mile.</p><a class="btn primary" href="#pump">Log a fill</a></section>`
+      : `<h1>History</h1><section class="card"><p class="muted">No fills yet. Log your first one from the Log tab and it shows up here with its blend, cost and cost per mile.</p><a class="btn primary" href="#log">Log a fill</a></section>`;
+    if (onePump()) return vHistoryOne(rows);
     const last = C.summarize(rows.slice(-5)), all = C.summarize(rows);
     const stat = (v, k) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`;
     const chartRows = rows.filter((r) => r.blend !== null).slice(-10);
@@ -695,6 +775,40 @@
           <span class="t">${fmtDate(r.f.date)}</span><span class="r"><span class="chip ${r.band}">${r.blend === null ? "no reading" : `E${C.r1(r.blend)} · ${label[r.band]}`}</span></span>
           <span class="d num">${num(r.f.odometer) === null ? "Odometer not recorded" : miles(r.f.odometer) + " mi"} · ${r.t.e85 ? r.t.e85.toFixed(2) + " E85" : ""}${r.t.gas ? " + " + r.t.gas.toFixed(2) + " gas" : ""}${r.t.other ? " + " + r.t.other.toFixed(2) + " other" : ""}</span>
           <span class="d r num">${money(r.t.cost)}${r.cpm ? " · $" + r.cpm.toFixed(3) + "/mi" : ""}</span></button>`).join("")}</section>`;
+  }
+
+  // History for one-pump owners: gallons, cost and mileage, with each fill's fuel instead of a blend.
+  function vHistoryOne(rows) {
+    // Each fill's own fuel: the car runs on it until the next fill, whose gallons replace what it burned. So its mileage
+    // and cost per mile are known once the next fill is in, and a gas fill shows gas's numbers, not the E85 before it.
+    const tank = rows.map((r, i) => {
+      const n = rows[i + 1];
+      if (!n || !n.miles || !(n.t.gallons > 0) || !(r.t.gallons > 0) || n.f.full === false) return null;
+      return { miles: n.miles, gal: n.t.gallons, cost: (r.t.cost / r.t.gallons) * n.t.gallons, mpg: n.miles / n.t.gallons, cpm: (r.t.cost / r.t.gallons) * n.t.gallons / n.miles };
+    });
+    // The summaries use the same tanks: the last 5 fills' fuel, and all of it.
+    const sum = (rs, tks) => {
+      const m = tks.reduce((a, t) => a + t.miles, 0), g = tks.reduce((a, t) => a + t.gal, 0), c = tks.reduce((a, t) => a + t.cost, 0), gal = rs.reduce((a, r) => a + r.t.gallons, 0);
+      return { count: rs.length, gal, avgGal: rs.length ? gal / rs.length : null, spent: rs.reduce((a, r) => a + r.t.cost, 0), cpm: m ? c / m : null, mpg: g ? m / g : null };
+    };
+    const last = sum(rows.slice(-5), tank.slice(-6).filter(Boolean).slice(-5)), all = sum(rows, tank.filter(Boolean));
+    const stat = (v, k) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`;
+    const fuelOf = (r) => {
+      const kinds = [r.t.e85 && "e85", r.t.gas && "gas", r.t.other && "other"].filter(Boolean);
+      if (kinds.length > 1) return { chip: r.blend === null ? "E85 + gas" : `E${C.r1(r.blend)} blend`, cls: "none", what: "" };
+      const g = (r.f.stops || []).find((x) => x.kind === "gas");
+      return { e85: { chip: "E85", cls: "on", what: "E85" }, gas: { chip: `Gas · ${g && g.grade ? g.grade : S.settings.gasGrade}`, cls: "none", what: "gas" }, other: { chip: "Other", cls: "none", what: "other" } }[kinds[0]] || { chip: "No gallons", cls: "none", what: "" };
+    };
+    return `<h1>History</h1>
+      <section class="card"><h2>Last 5 fills</h2>
+        <div class="stats">${stat(last.cpm === null ? "—" : "$" + last.cpm.toFixed(3), "Cost per mile")}${stat(last.mpg === null ? "—" : last.mpg.toFixed(1), "MPG")}${stat(last.avgGal === null ? "—" : last.avgGal.toFixed(1) + " gal", "Average fill")}${stat(money(last.spent), "Spent")}</div>
+        <p class="small muted num">All time: ${all.count} fill${all.count === 1 ? "" : "s"}, ${all.gal.toFixed(1)} gallons, ${money(all.spent)} spent${all.cpm === null ? "" : `, $${all.cpm.toFixed(3)} per mile`}${all.mpg === null ? "" : `, ${all.mpg.toFixed(1)} mpg`}.</p>
+      </section>
+      <p class="small muted">Tap a fill to edit or delete it. Each fill's cost per mile and mpg show once the next fill is in.</p>
+      <section class="card list">${rows.map((r, i) => [r, tank[i]]).reverse().map(([r, tk]) => { const fu = fuelOf(r); return `<button type="button" class="item" data-act="editFill" data-id="${esc(r.f.id)}">
+          <span class="t">${fmtDate(r.f.date)}</span><span class="r"><span class="chip ${fu.cls}">${esc(fu.chip)}</span></span>
+          <span class="d num">${num(r.f.odometer) === null ? "Odometer not recorded" : miles(r.f.odometer) + " mi"} · ${r.t.gallons.toFixed(2)} gal${fu.what ? " " + fu.what : ""}${tk ? ` · ${tk.mpg.toFixed(1)} mpg` : ""}</span>
+          <span class="d r num">${money(r.t.cost)}${tk ? " · $" + tk.cpm.toFixed(3) + "/mi" : ""}</span></button>`; }).join("")}</section>`;
   }
 
   // ---------- community ----------
@@ -732,7 +846,7 @@
     const items = [
       ["service", "Service", next && next.dueMiles !== null ? `Next: ${next.name}. ${dueTxt(next)}` : "Oil changes and scheduled service reminders", next ? svcChip(next) : ""],
       ["learned", "What the app has learned", "E85 strength, your sensor, fuel left, accuracy", ""],
-      ["car", "Your car and settings", "Model year, target, tune limit, gas, receipts, sharing", ""],
+      ["car", "Your car and settings", onePump() ? "Model year, how you fill up, gas, receipts, sharing" : "Model year, target, tune limit, gas, receipts, sharing", ""],
       ...(HOWTO ? [[HOWTO, "How to use the app", "A one-minute video on YouTube", ""]] : []),
       P ? ["about", "About and contact", `Contact ${P.logo.alt}, the app's version, where its data comes from`, ""] : ["about", "About and disclaimer", "What the app is and where its data comes from", ""],
     ];
@@ -744,6 +858,10 @@
   // ---------- service ----------
   // Which car this is. GR Fuel Log is for the GR Corolla; a partner version lets the owner choose.
   const carModel = () => S.settings.model || (P && P.models ? "" : "grc");
+  // How this owner fills up. One pump: E85 (or gas when there's no E85) and the car adapts on its own, like OE flex fuel,
+  // so the app logs miles to empty and gallons. Two pumps: E85 and gas in one fill, planned to hit a target blend.
+  // Owners from before the choice existed blend, so no setting means two pumps.
+  const onePump = () => S.settings.pumps === "one";
   const carName = () => { const m = P && P.models ? P.models.find((x) => x.id === carModel()) : null, c = V.CARS[carModel()]; return m ? m.name : c ? c.name : "car"; };
   const odoNow = () => Math.max(0, ...S.fills.map((f) => Number(f.odometer) || 0), ...S.svcLog.map((o) => Number(o.odometer) || 0));
   // Every reminder for this car and where it stands. Until the model year is known, only the oil change shows.
@@ -966,12 +1084,12 @@
         <p class="small muted">Each fill is predicted before its sensor reading comes in, so this is the real miss, not a best fit after the fact.</p>`
       : `<p class="muted">Shows once you've logged a few fills with sensor readings before and after.</p>`;
     return `<div class="stack"><h1>What the app has learned</h1><p class="muted">Updated after every fill. Each number shows how sure the app is.</p></div>
-      <section class="dark"><h2>Real E85 strength</h2>${rows || `<p class="soft">No measured fills yet. Log fills with your flex sensor reading before and after.</p>`}<p class="small dim">${regional}</p></section>
-      <section class="card"><h2>Your flex sensor</h2>${sensor}</section>
+      <section class="dark"><h2>Real E85 strength</h2>${rows || (onePump() ? `<p class="soft">Not measured from your fills yet. Add ethanol readings to a fill (optional) and the app measures your station's E85 itself. Until then, Community shows other members' numbers.</p>` : `<p class="soft">No measured fills yet. Log fills with your flex sensor reading before and after.</p>`)}<p class="small dim">${regional}</p></section>
+      ${onePump() ? "" : `<section class="card"><h2>Your flex sensor</h2>${sensor}</section>`}
       <section class="card"><h2>Fuel left when the tank is low</h2>${(() => { const a = car ? Number(car.dte_a) : 0.95, b = car ? Number(car.dte_b) : 20, left = (d) => (a + d / b).toFixed(1);
         return `<p><b style="font:700 24px/1.1 var(--display)">About ${left(30)} gallons</b> at 30 miles to empty <span class="muted">(±${car ? Number(car.dte_sd).toFixed(1) : "0.4"})</span></p>
         <p class="small muted">About ${left(0)} gallons are still in the tank when the dash shows 0 miles. ${car && car.dte_n ? `Worked out from your last ${car.dte_n} full fills. ` : "A starting estimate until your fills refine it. "}Tunes change this, so it's learned for your car only.</p>`; })()}</section>
-      <section class="card"><h2>Accuracy</h2>${acc}</section>
+      ${onePump() ? "" : `<section class="card"><h2>Accuracy</h2>${acc}</section>`}
       <section class="card"><h2>How it learns</h2><p class="small">Every fill is a measurement. The app follows each station's E85 through the seasons, spots a blend switch within a fill or two, and tells your sensor's quirks apart from the fuel by comparing with other owners.</p></section>
       <section class="card"><h2>Reset learning</h2><p class="small muted">${S.profile.learn_since ? `Learning uses your fills from ${fmtDate(S.profile.learn_since)} on. ` : ""}Starts your car's learning over from today. Only for a new tune or a new flex sensor.</p>
         ${S.confirmReset ? resetWarning() : `<button class="btn danger" data-act="askReset">Reset my car's learning</button>`}</section>`;
@@ -993,7 +1111,7 @@
   function vCar(first) {
     const st = S.settings;
     const f = S.carForm || (S.carForm = { ...st, model: carModel(), year: st.year ? String(st.year) : "", trans: st.trans || "", tuneLimit: st.tuneLimitNotSure ? "50ns" : st.tuneLimit, handle: S.profile.handle || "",
-      receiptOn: st.receiptMode !== "off", pkg: st.pkg || "", forumName: st.forumName || "", instagram: st.instagram || "", error: "" });
+      receiptOn: st.receiptMode !== "off", pkg: st.pkg || "", pumps: st.pumps || (first ? "one" : "two"), forumName: st.forumName || "", instagram: st.instagram || "", error: "" });
     const seg = (key, opts, label) => `<div class="seg" role="group" aria-label="${label}">${opts.map(([v, l]) => `<button type="button" data-act="set" data-k="${key}" data-v="${v}" aria-pressed="${String(f[key]) === String(v)}">${l}</button>`).join("")}</div>`;
     const mx = C.maxTarget({ tuneLimit: Number(String(f.tuneLimit).replace("ns", "")) });
     const pickField = (label, key, kind, id) => `<div class="field"><span id="${id}-l">${label}</span><button type="button" id="${id}" class="pickbtn" data-act="pickPrimary" data-p="${kind}" aria-labelledby="${id}-l ${id}"><span class="stack" style="gap:2px;min-width:0">${f[key] ? esc(f[key]) : `<span class="muted">Choose station</span>`}${f[key] && !f[key + "Id"] ? `<span class="small muted">Not matched to the shared list yet. Tap to match it.</span>` : ""}</span>${icon("chevron", 18)}</button>${f[key] && !first ? `<button type="button" class="link" data-act="clearPrimary" data-k="${key}" style="justify-self:start">Remove</button>` : ""}</div>`;
@@ -1013,24 +1131,30 @@
           <div class="stack"><b>Your tune's ethanol limit</b>${seg("tuneLimit", [...C.TUNE_LIMITS.map((v) => [v, "E" + v]), ["50ns", "Not sure"]], "Tune limit")}
             <span class="small muted">The blend where your tune sets a code. Plans never land within 2 points of it. Not sure uses E50, the safest choice.</span></div>
         </section>`;
+    const pumps = `<section class="card"><h2>How you fill up</h2>
+          <div class="stack"><b>Do you mix E85 and gas at the pump?</b>${seg("pumps", [["one", "No, one pump"], ["two", "Yes, two pumps"]], "Do you mix E85 and gas at the pump?")}
+            <span class="small muted">${f.pumps === "two" ? "Two pumps: the app works out how much E85 and gas to pump to hit your target blend."
+              : "One pump: you fill with E85, or gas when there's no E85, and your car adapts on its own, like OE flex fuel. You log miles to empty and gallons."}</span></div>
+        </section>`;
+    const blendIf = f.pumps === "two" ? blend : "";
     const profile = P && P.profile ? `<section class="card"><h2>You <span class="small muted" style="text-transform:none;letter-spacing:0">· optional</span></h2>
           <label class="field" for="c-forum">${esc(P.profile.forumLabel || "Forum name")}<input id="c-forum" type="text" maxlength="40" autocomplete="off" data-c="forumName" value="${esc(f.forumName)}"></label>
           <label class="field" for="c-ig">Instagram<input id="c-ig" type="text" maxlength="40" autocomplete="off" autocapitalize="none" data-c="instagram" value="${esc(f.instagram)}" placeholder="@yourhandle"></label>
         </section>` : "";
     const err = f.error ? `<p class="note-err" role="alert">${esc(f.error)}</p>` : "";
     // First time: only what the pump plan needs. Everything else has a sensible default and lives in settings.
-    if (first) return `<div class="stack"><h1>Set up your car</h1><p class="muted">A few answers so the pump plan fits your car. You can change any of it later.</p></div>
+    if (first) return `<div class="stack"><h1>Set up your car</h1><p class="muted">A few answers so the app fits your car. You can change any of it later.</p></div>
       <form class="gap" data-form="saveCar" novalidate>
-        ${car}${blend}
+        ${car}${pumps}${blendIf}
         <section class="card"><h2>E85</h2>${pickField("Where you usually buy E85", "primaryE85", "e85", "c-e85")}</section>
         ${profile}${err}
         <button class="btn primary full" type="submit">Save and start</button>
       </form>`;
     return `<div class="stack"><h1>Your car</h1><p class="muted">Change any of it here.</p></div>
       <form class="gap" data-form="saveCar" novalidate>
-        ${car}${blend}
+        ${car}${pumps}${blendIf}
         <section class="card"><h2>Fuel</h2>
-          <div class="stack"><b>Gas grade you mix with</b>${seg("gasGrade", C.GRADES.map((g) => [g, g]), "Gas grade")}</div>
+          <div class="stack"><b>${f.pumps === "two" ? "Gas grade you mix with" : "Gas grade you buy"}</b>${seg("gasGrade", C.GRADES.map((g) => [g, g]), "Gas grade")}</div>
           <label class="check" for="c-e0"><input id="c-e0" type="checkbox" data-c="ethanolFree" ${f.ethanolFree ? "checked" : ""}>Ethanol-free (E0)</label>
           <p class="small muted">The math uses your gas's own ethanol: E10 for most grades, E15 for Unleaded 88, none when ethanol-free or for race fuel (100 octane and up).</p>
           ${pickField("Primary E85 station", "primaryE85", "e85", "c-e85")}
@@ -1071,6 +1195,7 @@
     if (P && P.models && !info.car) return fail("Choose your car.");
     if (first && !f.year) return fail("Choose your model year.");
     if (f.year && info.car && !info.trans) return fail("Choose manual or automatic.");
+    s.pumps = f.pumps === "two" ? "two" : "one";
     Object.assign(s, { year: f.year ? Number(f.year) : null, trans: (f.year && info.trans) || "", ethanolFree: !!f.ethanolFree, primaryE85: String(f.primaryE85 || "").trim(), primaryGas: String(f.primaryGas || "").trim(), share: !!f.share });
     if (P && P.models) s.model = f.model;
     if (P && P.packages) s.pkg = f.pkg || "";
@@ -1673,6 +1798,7 @@
     claudeRead: (el) => claudeRead(Number(el.dataset.i)),
     cancelFill: () => { S.form = null; go("history"); },
     askDeleteFill: () => { S.form.confirmDelete = true; render(); },
+    showEth: () => { S.form.showEth = true; render(); const el = $("#f-before"); if (el) el.focus(); },
     keepFill: () => { S.form.confirmDelete = false; render(); },
     deleteFill: async () => {
       const gone = S.fills.find((x) => x.id === S.form.id);
@@ -1745,7 +1871,15 @@
       if (pv) pv.textContent = previewName(f); if (pl) pl.textContent = placeTxt(f); if (h) h.innerHTML = nameHints(f.brand, f.street, "pickBrandFix");
       return;
     }
-    if (el.dataset.f && S.form) { S.form[el.dataset.f] = el.type === "checkbox" ? el.checked : el.value; if (el.dataset.f === "odometer") updateOdoHint(); return; }
+    if (el.dataset.f && S.form) {
+      S.form[el.dataset.f] = el.type === "checkbox" ? el.checked : el.value;
+      if (el.dataset.f === "odometer") { S.form.autoOdo = false; updateOdoHint(); }
+      if (el.dataset.f === "dte" && S.form.one) {
+        if (S.form.autoOdo) { S.form.odometer = previewOdo(S.form.dte); const o = $("#f-odo"); if (o) o.value = S.form.odometer; updateOdoHint(); }
+        updateFillEst();
+      }
+      return;
+    }
     if (el.dataset.s && S.form) {
       const i = Number(el.dataset.i), st = S.form.stops[i], k = el.dataset.s;
       st[k] = el.value; if (st.hl[k]) { delete st.hl[k]; el.classList.remove("hl", "missing"); }

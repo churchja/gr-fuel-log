@@ -37,7 +37,7 @@ async function run(browser, brand) {
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot("4-setup");
   await page.screenshot({ path: path.join(OUT, `${brand.id}-4-setup-full.png`), fullPage: true });
-  await page.click("button:has-text('Save and start')"); await page.waitForSelector("h1:has-text('Pump plan')");
+  await page.click("[data-k=pumps][data-v=two]"); await page.click("button:has-text('Save and start')"); await page.waitForSelector("h1:has-text('Pump plan')");
   await quiet();
 
   // 3 The pump plan

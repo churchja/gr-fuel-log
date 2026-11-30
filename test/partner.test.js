@@ -52,6 +52,7 @@ const W = path.resolve(__dirname, "..");
   expect((await page.locator("[data-k=year]").allInnerTexts()).join() === "2022,2023,2024,2025,2026,2027", "GR86 years wrong");
   await page.click("[data-k=year][data-v='2024']"); await page.waitForSelector("[data-k=trans]");
   await page.click("[data-k=trans][data-v=at]");
+  await page.click("[data-k=pumps][data-v=two]"); await page.waitForSelector("h2:has-text('Blend')");
   const pk = await page.locator("[data-k=pkg]").allInnerTexts();
   await page.click("[data-k=pkg][data-v=pp2]");
   const limitPicked = await page.locator("[data-k=tuneLimit][aria-pressed=true]").innerText();
@@ -98,8 +99,8 @@ const W = path.resolve(__dirname, "..");
   log("7 about:", about.slice(0, 700));
   log("7a support email:", support.replace(/\n/g, " / "));
   expect(await page.getAttribute("a.item:has-text('Call 815-345-3035')", "href") === "tel:+18153453035" && /Contact form/.test(about) && /limitplus1\.com/.test(about) && /4500 Northwest Hwy, Suite 800, Crystal Lake, IL 60014/.test(about), "contact details missing");
-  expect(/^mailto:support@limitplus1\.com\?subject=LIMIT\+1 Flex Fuel: support request&body=App: LIMIT\+1 Flex Fuel, version 41\nCar: 2024 GR86 \/ BRZ \(automatic\)\nPackage: Power Package 2\nTune limit: E50 \(not sure\), target E40/.test(support), "support email wrong");
-  expect(/Version 41/.test(about) && /Powered by Shady Acres LLC\./.test(about) && /A concept by Shady Acres LLC/.test(about), "version, Powered by or concept note missing");
+  expect(/^mailto:support@limitplus1\.com\?subject=LIMIT\+1 Flex Fuel: support request&body=App: LIMIT\+1 Flex Fuel, version 42\nCar: 2024 GR86 \/ BRZ \(automatic\)\nPackage: Power Package 2\nTune limit: E50 \(not sure\), target E40/.test(support), "support email wrong");
+  expect(/Version 42/.test(about) && /Powered by Shady Acres LLC\./.test(about) && /A concept by Shady Acres LLC/.test(about), "version, Powered by or concept note missing");
   await shot("about");
   // More names the About page for LIMIT+1
   await page.evaluate(() => { location.hash = "more"; }); await page.waitForSelector("text=Signed in as");

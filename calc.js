@@ -81,12 +81,18 @@
     return { value: d, sd: 8, source: "default", why: `${d === 85 ? "summer" : "winter"} default until fills are measured`, last: null, switch: null };
   }
 
+  // Gallons left in the tank at a miles-to-empty reading: the car's learned line, or the starting one until it's learned.
+  function fuelLeft(dte, car, tank) {
+    const TANK = Number(tank) > 0 ? Number(tank) : root.Calc.TANK;
+    const a = car ? Number(car.dte_a) : 0.95, b = car ? Number(car.dte_b) : 20;
+    return clamp(a + dte / b, 0, TANK);
+  }
+
   // The pump plan, in flex-sensor reading terms (the number the tune and the gauge use).
   function plan({ dte, sensor, target, tuneLimit, e85, e85Sd, gasEth, car, tank }) {
     const TANK = Number(tank) > 0 ? Number(tank) : root.Calc.TANK; // each car's own tank size; the GR Corolla's by default
-    const a = car ? Number(car.dte_a) : 0.95, b = car ? Number(car.dte_b) : 20;
     const bias = car && car.bias_basis > 0 ? Number(car.bias) : 0;
-    const R = clamp(a + dte / b, 0, TANK), space = TANK - R;
+    const R = fuelLeft(dte, car, TANK), space = TANK - R;
     let x = (TANK * target - bias * space - R * sensor - space * gasEth) / (e85 - gasEth);
     let clamped = null;
     if (!(x > 0)) { x = 0; clamped = "zero"; } else if (x >= space) { x = space; clamped = "full"; }
@@ -336,6 +342,6 @@
   }
 
   root.Calc = { TANK, BAND, GRADES, MAX_OCTANE, MAX_PRICE, RACE_GRADES, TUNE_LIMITS, COMMON_OILS, FACTORY_FILTER, DEFAULT_SETTINGS, num, clamp, r1, stationKey, keyFor, withDefaults, maxTarget,
-    gasEthanol, seasonalDefault, stopTotals, e85Assumption, plan, bandOf, deriveRows, summarize, addMonths, oilStatus, parseReceiptText,
+    gasEthanol, seasonalDefault, stopTotals, e85Assumption, fuelLeft, plan, bandOf, deriveRows, summarize, addMonths, oilStatus, parseReceiptText,
     BRANDS: STATION_BRANDS, brandFix, tidyBrand, tidyStreet, splitAddress, hasStreetNumber, cleanStation };
 })(typeof window !== "undefined" ? window : globalThis);

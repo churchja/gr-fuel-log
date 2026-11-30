@@ -45,7 +45,7 @@ async function record(browser, shapeName) {
   await app.locator("#code").fill("482913"); await app.locator("button:has-text('Sign in')").click();
   await app.locator("[data-k=model][data-v=grc]").click(); await app.locator("[data-k=year][data-v='2024']").click(); await app.locator("[data-k=pkg][data-v=kit]").click();
   await app.locator("#c-e85").click(); await app.locator('.srow:has-text("911 Tek Dr")').click();
-  await app.locator("button:has-text('Save and start')").click(); await app.locator("h1:has-text('Pump plan')").waitFor();
+  await app.locator("[data-k=pumps][data-v=two]").click(); await app.locator("button:has-text('Save and start')").click(); await app.locator("h1:has-text('Pump plan')").waitFor();
   await frame.evaluate(() => { setTimeout(() => location.reload(), 0); }); await page.waitForTimeout(400);
   await app.locator("#sensor").waitFor(); await app.locator(".svc-note").waitFor();
   await app.locator("#sensor").fill("");

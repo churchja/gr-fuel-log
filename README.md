@@ -22,6 +22,18 @@ Live at https://fuel.shadyacres.my.
 The database (tables, access rules, sign-up gate, admin functions) lives in the Supabase project `gr-fuel-log`
 and its migration history.
 
+### One pump or two
+
+Setup asks "Do you mix E85 and gas at the pump?" (`settings.pumps`).
+
+- **No, one pump** (the choice new owners start on): for cars that adapt on their own, like OE flex fuel. A single
+  Fill screen replaces Pump and Log: miles to empty, odometer, one pump stop (E85, or gas or another fuel that day),
+  and an estimate of the gallons and cost to expect. Ethanol readings are optional; with both, the app still measures
+  the station's E85. History shows each fill's own mpg and cost per mile, worked out once the next fill is in.
+- **Yes, two pumps**: the pump plan, which works out how much E85 and gas to pump to hit a target blend.
+
+Owners from before the question existed have no setting and keep two pumps.
+
 ## How the learning works
 
 Each fill is a noisy measurement of the E85 strength at the station where it was pumped. The `learn` function
@@ -69,6 +81,8 @@ node test/ui.test.js
 node test/service.test.mjs
 node test/partner.test.js
 node test/preview.test.js
+node test/demo.test.js
+node test/onepump.test.js
 ```
 
 ## One-time setup (Supabase dashboard)

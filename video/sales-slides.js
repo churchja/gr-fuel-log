@@ -64,7 +64,7 @@ async function record(browser, who, shapeName) {
   if (!d) await app.locator("[data-k=pkg][data-v=kit]").click();
   if (d && d.slides && d.slides.tuneLimit) await app.locator(`[data-k=tuneLimit][data-v='${d.slides.tuneLimit}']`).click();
   await app.locator("#c-e85").click(); await app.locator('.srow:has-text("911 Tek Dr")').click();
-  await app.locator("button:has-text('Save and start')").click(); await app.locator("h1:has-text('Pump plan')").waitFor();
+  await app.locator("[data-k=pumps][data-v=two]").click(); await app.locator("button:has-text('Save and start')").click(); await app.locator("h1:has-text('Pump plan')").waitFor();
   if (!d) { await frame.evaluate(() => { setTimeout(() => location.reload(), 0); }); await page.waitForTimeout(400); }
   await app.locator("#sensor").waitFor(); await app.locator(".svc-note").waitFor();
   await app.locator("#sensor").fill("");
