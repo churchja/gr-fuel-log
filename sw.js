@@ -1,6 +1,6 @@
 // Keeps the app shell available offline so the pump plan opens with no signal. Data always comes from the network.
-const CACHE = "gr-fuel-log-v38";
-const SHELL = ["./", "index.html", "app.css?v=38", "config.js?v=38", "calc.js?v=38", "service.js?v=38", "app.js?v=38", "manifest.webmanifest", "icons/icon-192.png",
+const CACHE = "gr-fuel-log-v39";
+const SHELL = ["./", "index.html", "app.css?v=39", "config.js?v=39", "calc.js?v=39", "service.js?v=39", "app.js?v=39", "manifest.webmanifest", "icons/icon-192.png",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("gr-fuel-log-") && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });

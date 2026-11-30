@@ -1,4 +1,4 @@
-import { observations, fitBiases, runFilters, summarizeTrack, fitDte, predictedBlend, biasBasis, priorKey, personOf, TANK, tankParts, gasStopEthanol, type Fill, type Owner } from "../supabase/functions/learn/model.ts";
+import { observations, fitBiases, runFilters, summarizeTrack, fitDte, predictedBlend, biasBasis, priorKey, personOf, inTransition, TANK, tankParts, gasStopEthanol, type Fill, type Owner } from "../supabase/functions/learn/model.ts";
 
 // Simulate owners filling at stations. trueE(day) is the pump's real E85 strength.
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -79,5 +79,19 @@ console.log("bias basis alice:", biasBasis(obs, "alice"), "| solo dan:", biasBas
   if (before === 0 || since === 0 || before + since !== observations(own("alice"), A).length) throw new Error("FAIL reset split");
   if (t3.n_fills !== obs.length || t3.n_owners !== 3) throw new Error("FAIL reset keeps station data");
   if (biasBasis(all, "alice") !== all.filter((o) => personOf(o.owner) !== "alice" && o.station === "motomart e lloyd").length) throw new Error("FAIL basis counts own fills");
+}
+
+// A station whose E85 falls through the fall (78 in August, 66 in October, about 61 in November) must be followed
+// within a fill or two, even when the last reading is a noisy one: a far-off reliable reading followed by a noisy
+// one that agrees with it confirms the drop.
+{
+  const D = (d: string) => Math.floor(Date.parse(d + "T00:00:00Z") / 86400000);
+  const ob = (date: string, eraw: number, sd: number) => ({ owner: "z", station: "fall", name: "Fall station", day: D(date), date, eraw, k: 2.4, v: sd * sd,
+    cb: 40, r: 2, t: TANK, x: 5, ge: 6, m: 40 });
+  const seq = [ob("2026-08-07", 78, 5.6), ob("2026-10-10", 66, 5.0), ob("2026-11-04", 61, 1.9), ob("2026-11-19", 62, 5.7)];
+  const tr = runFilters(seq, new Map()).tracks.get("fall")!;
+  console.log("fall drop 78 -> 66 -> 61 -> 62: station now E" + tr.x.toFixed(1), "| blend-change season Oct 15:", inTransition(D("2026-10-15")), "| Jul 15:", inTransition(D("2026-07-15")));
+  if (tr.x > 64.5) throw new Error("FAIL fall drop not followed: E" + tr.x.toFixed(1));
+  if (!inTransition(D("2026-10-15")) || inTransition(D("2026-07-15")) || inTransition(D("2026-12-20")) || !inTransition(D("2026-04-10"))) throw new Error("FAIL seasons");
 }
 console.log("model checks passed");

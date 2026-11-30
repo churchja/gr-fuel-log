@@ -10,6 +10,9 @@
 
 export const TANK = 13.2;
 const Q_PER_DAY = 0.03;        // drift of a station's E85 strength, variance per day
+// In the seasons when stations change blends (fall to winter E85, spring back to summer), strength moves much
+// faster, so the filter lets it: about 3 points of extra uncertainty a month instead of 1.
+const Q_TRANSITION_PER_DAY = 0.3;
 const JUMP_VAR = 49;           // variance added when a blend switch is confirmed
 const MODEL_VAR = 0.25;        // floor for model error
 const BIAS_PRIOR_VAR = 4;      // sensor bias prior: N(0, 2^2)
@@ -32,6 +35,18 @@ export const keyFor = (id: string | undefined, name: string) => (id ? "id:" + id
 const dayOf = (d: string) => Math.floor(Date.parse(d + "T00:00:00Z") / 86400000);
 const num = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number.isFinite(Number(v)) ? Number(v) : null);
 const kindOf = (s: Stop) => (s.kind ?? (s.fuel === "E85" ? "e85" : s.fuel === "93" || s.fuel === "gas" ? "gas" : "other")).toLowerCase();
+
+// Blend-change seasons: Sep 1 to Dec 15 (summer to winter E85) and Mar 1 to May 31 (back to summer).
+export function inTransition(day: number): boolean {
+  const d = new Date(day * 86400000), m = d.getUTCMonth() + 1, dd = d.getUTCDate();
+  return (m >= 9 && (m < 12 || dd <= 15)) || (m >= 3 && m <= 5);
+}
+// Drift variance a station builds up from day a to day b, faster in the blend-change seasons.
+export function driftVar(a: number, b: number): number {
+  let v = 0;
+  for (let d = a; d < b; d++) v += inTransition(d) ? Q_TRANSITION_PER_DAY : Q_PER_DAY;
+  return v;
+}
 
 export function seasonalDefault(day: number): number {
   const m = new Date(day * 86400000).getUTCMonth() + 1;
@@ -128,13 +143,16 @@ export function runFilters(obs: Obs[], bias: Map<string, number>) {
       s = { x: prior, p: recent.length ? 36 : 64, day: o.day, n: 0, owners: new Set(), names: new Map(), last: o.day, pending: null, sw: null };
       tracks.set(o.station, s);
     }
-    s.p += Q_PER_DAY * Math.max(0, o.day - s.day);
+    s.p += driftVar(s.day, o.day);
     s.day = o.day;
     preds.push({ x: s.x, p: s.p });
     const y = o.eraw - (bias.get(o.owner) ?? 0) * o.k;
     const nu = y - s.x, S = s.p + o.v, big = nu * nu > 9 * S;
+    // A reading that lands on the same side as a far-off one before it, and agrees with it, backs it up even when
+    // it is too noisy to look far off by itself.
+    const backsUp = !!s.pending && Math.sign(nu) === s.pending.sign && (y - s.pending.y) ** 2 <= 9 * (o.v + s.pending.v);
     let xp = s.x, pp = s.p;
-    if (big && s.pending && Math.sign(nu) === s.pending.sign) {
+    if (s.pending && Math.sign(nu) === s.pending.sign && (big || backsUp)) {
       // Second reading in a row far off in the same direction: the station switched blends.
       const from = s.pending.from;
       s.p += JUMP_VAR; pp = s.p;

@@ -11,7 +11,7 @@
   const num = C.num;
   const today = () => new Date().toLocaleDateString("en-CA");
   const fmtDate = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
-  const APP_VERSION = 38, APP_DATE = "2026-11-30"; // bump with the ?v= numbers in index.html and sw.js
+  const APP_VERSION = 39, APP_DATE = "2026-11-30"; // bump with the ?v= numbers in index.html and sw.js
   const fmtShort = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
   const money = (x) => x === null || x === undefined ? "—" : "$" + Number(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const miles = (x) => Math.round(x).toLocaleString("en-US");
@@ -943,12 +943,11 @@
   function resetWarning() {
     const since = S.profile.learn_since;
     const n = (S.fills || []).filter((f) => !since || f.date >= since).length;
-    const fills = n === 1 ? "your 1 fill" : `your ${n} fills`;
+    const lead = n === 1 ? "Your 1 fill so far stops counting toward" : n ? `Your ${n} fills so far stop counting toward` : "This restarts";
     return `<div class="confirm reset-warn" role="alertdialog" aria-labelledby="resetQ">
-      <b id="resetQ">Are you sure? This can't be undone in the app.</b>
-      <p class="small">Your car's learning starts over from today. ${n ? `The app will stop using ${fills} so far to learn` : "The app will forget what it learned about"} your flex sensor, how much fuel is left at each miles-to-empty, and how close its plans land. Until you log a few more fills, plans will be less exact.</p>
-      <p class="small">Nothing is deleted: your fills stay in History and still count toward each station's E85 for everyone.</p>
-      <div class="row"><button class="btn danger" data-act="resetLearn">Yes, start my car's learning over</button><button class="btn" data-act="cancelReset">Cancel</button></div>
+      <b id="resetQ">Are you sure? You can't undo this in the app.</b>
+      <p class="small">${lead} your sensor and fuel-left learning, so plans will be less exact for a few fills. Nothing is deleted: fills stay in History and still count toward station E85.</p>
+      <div class="row"><button class="btn danger" data-act="resetLearn">Yes, reset</button><button class="btn" data-act="cancelReset">Cancel</button></div>
     </div>`;
   }
 
