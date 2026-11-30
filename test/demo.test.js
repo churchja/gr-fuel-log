@@ -33,10 +33,20 @@ const W = path.resolve(__dirname, ".."), BRANDS = require("../demos/brands");
     const d = await page.evaluate((k) => ({ fills: window.__preview.data().fills.length, stored: !!sessionStorage.getItem(k), promo: document.querySelectorAll("#promo .half a").length }), `${id}-demo-v1`);
     await page.fill("#dte", "34"); await page.waitForFunction(() => /gal/.test(document.querySelector("#readout").innerText));
     expect(d.fills === 12 && d.stored && d.promo >= 2, "the sample log, its own storage or the product bar is missing");
+    // Logging today's fill starts from a reading that follows the sample log, and a reading that doesn't fit is refused
+    await page.click("#logPlan"); await page.waitForSelector("#f-odo");
+    const last = await page.evaluate(() => Math.max(...window.__preview.data().fills.map((f) => f.odometer)));
+    const odo = Number(await page.inputValue("#f-odo")), hint = await page.locator("#f-odo-hint").innerText();
+    expect(odo - last > 150 && odo - last < 400 && odo < 30000 && /mi since your last fill/.test(hint), `the new fill's odometer should follow the sample log (${last} -> ${odo}: ${hint})`);
+    await page.fill("#f-odo", "186600"); await page.click("button:has-text('Save fill')"); await page.waitForSelector(".note-err");
+    const refused = await page.locator(".note-err").innerText();
+    await page.click("button:has-text('Save fill')"); await page.waitForTimeout(200);
+    expect(/use a reading like/.test(refused) && !(await page.evaluate(() => window.__preview.data().fills.some((f) => f.odometer === 186600))), `a reading that doesn't fit the demo should be refused: ${refused}`);
+    await page.click("[data-act=cancelFill]");
     await page.evaluate(() => { location.hash = "more"; }); await page.waitForSelector("[data-act=signOut]");
     await page.click("[data-act=signOut]"); await page.waitForSelector("[data-act=previewStart]");
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-    console.log(`${b.title}: 12 sample fills, ${d.promo} bar items | outside: ${outside.length ? outside : "none"} | overflow: ${overflow} | errors: ${errors.length ? errors : "none"}`);
+    console.log(`${b.title}: 12 sample fills, last at ${last}, new fill starts at ${odo} | ${d.promo} bar items | outside: ${outside.length ? outside : "none"} | overflow: ${overflow} | errors: ${errors.length ? errors : "none"}`);
     expect(!outside.length && !overflow && !errors.length, "reached outside, overflowed or threw errors");
     await ctx.close();
   }

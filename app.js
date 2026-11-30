@@ -11,7 +11,7 @@
   const num = C.num;
   const today = () => new Date().toLocaleDateString("en-CA");
   const fmtDate = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
-  const APP_VERSION = 40, APP_DATE = "2026-11-30"; // bump with the ?v= numbers in index.html and sw.js
+  const APP_VERSION = 41, APP_DATE = "2026-11-30"; // bump with the ?v= numbers in index.html and sw.js
   const fmtShort = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
   const money = (x) => x === null || x === undefined ? "—" : "$" + Number(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const miles = (x) => Math.round(x).toLocaleString("en-US");
@@ -381,6 +381,19 @@
     return { kind, station: kind === "e85" ? s.primaryE85 : kind === "gas" ? s.primaryGas : "", station_id: kind === "e85" ? s.primaryE85Id : kind === "gas" ? s.primaryGasId : "", grade: s.gasGrade, ethanol: kind === "gas" ? null : "", fuelName: "",
       gallons: "", price: "", total: "", totalManual: false, note: "", noteKind: "", hl: {}, image: null, offerClaude: false, busy: false };
   }
+  // In the preview, a new fill starts with the odometer reading that fits the sample log: the last fill plus the miles
+  // this tank has gone (the gallons burned to reach today's miles to empty, at the log's own mpg). Owners of the real
+  // app always type their own reading.
+  function previewOdo(dte) {
+    const fills = [...S.fills].filter((x) => num(x.odometer) !== null).sort((a, b) => String(a.date).localeCompare(String(b.date)) || Number(a.odometer) - Number(b.odometer));
+    if (fills.length < 2) return "";
+    const first = fills[0], last = fills[fills.length - 1], car = S.car || {};
+    const gal = fills.slice(1).reduce((a, x) => a + (x.stops || []).reduce((b, st) => b + (Number(st.gallons) || 0), 0), 0);
+    const mpg = gal ? (Number(last.odometer) - Number(first.odometer)) / gal : 23.5;
+    const left = (num(car.dte_a) ?? 0.95) + (num(dte) ?? 30) / (num(car.dte_b) || 20.4);
+    return String(Math.round(Number(last.odometer) + Math.max(0, V.tank(carModel()) - left) * mpg));
+  }
+  const inPreview = () => !!(P && P.preview);
   function newForm(fromPlan) {
     const s = S.settings;
     const f = { id: null, date: today(), odometer: "", dte: "", sensor_before: "", sensor_after: "", full: true, notes: "", target: s.target, plan: null, stops: [blankStop("e85"), blankStop("gas")], confirmDelete: false, error: "" };
@@ -390,6 +403,7 @@
         f.planGal = { e85: p.e85gal.toFixed(1), gas: "~" + p.gas.toFixed(1) }; }
       if (S.pump.which === "other") { f.stops[0].station = S.pump.other ? S.pump.other.name : ""; f.stops[0].station_id = S.pump.other ? S.pump.other.id : ""; }
     }
+    if (inPreview()) f.odometer = previewOdo(f.dte);
     return f;
   }
   function editForm(fill) {
@@ -529,6 +543,7 @@
     if (odo === null ? !(f.id && f.noOdo) : odo <= 0) return fail("Enter the odometer reading.");
     if (odo !== null && odo >= 2000000) return fail("Check the odometer reading. It's over 2 million miles.");
     const chk = odo === null ? null : odoCheck(f);
+    if (chk && !chk.ok && inPreview()) { const fit = previewOdo(f.dte); return fail(`${chk.text} This demo's numbers follow its sample log${fit ? `, so use a reading like ${miles(Number(fit))}` : ""}.`); }
     if (chk && !chk.ok && f.odoOk !== odo) { f.odoOk = odo; return fail(`${chk.text} If it's right, tap Save fill again.`); }
     const dte = num(f.dte);
     if (dte !== null && dte < 0) return fail("Miles to empty can't be negative.");
@@ -838,6 +853,7 @@
     const odo = num(f.odometer); if (odo === null || odo <= 0) { f.error = "Enter the odometer reading."; return render(); }
     if (odo >= 2000000) { f.error = "Check the odometer reading. It's over 2 million miles."; return render(); }
     const now = odoNow();
+    if (now && odo > now + ODO_JUMP && inPreview()) { f.error = `That's ${miles(odo - now)} mi past this demo car's latest reading (${miles(now)} mi). Use a reading near ${miles(now)}.`; return render(); }
     if (now && odo > now + ODO_JUMP && f.odoOk !== odo) {
       f.odoOk = odo; f.error = `That's ${miles(odo - now)} mi past your latest reading (${miles(now)} mi). Check for an extra digit. If it's right, tap ${f.id ? "Save changes" : "Save as done"} again.`; return render();
     }

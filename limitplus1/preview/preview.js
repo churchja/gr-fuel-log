@@ -203,7 +203,9 @@
     const rand = rng(85), jit = (a) => (rand() * 2 - 1) * a;
     const gaps = [6, 7, 5, 8, 6, 7, 6, 5, 7, 6, 8], dtes = [34, 28, 41, 25, 37, 31, 22, 44, 30, 27, 36, 33];
     const span = gaps.reduce((a, b) => a + b, 0);
-    let ago = 2 + span, odo = model === "gr86" ? 15240 : 15610, sensor = 40, assumed = was85, switchSeen = null;
+    // The last fill was 6 days ago: about one tank at this owner's pace (some 39 miles a day), so today's fill fits.
+    const lastAgo = 6;
+    let ago = lastAgo + span, odo = model === "gr86" ? 15240 : 15610, sensor = 40, assumed = was85, switchSeen = null;
     const fills = [], misses = [];
     const stop = (kind, st, gallons, price, extra) => ({ kind, station: st.name, ...(st.id ? { station_id: st.id } : {}), gallons, price, total: Math.round(gallons * price * 100) / 100, ...extra });
     for (let i = 0; i < dtes.length; i++) {
@@ -236,7 +238,7 @@
     const service = (key, extra) => {
       const it = items.find((x) => x.key === key); if (!it) return null;
       const at = last.odometer - it.miles + 260;
-      return { id: "ps-" + key, user_id: UID, item: key, date: dateAgo(Math.round(2 + (last.odometer - at) / pace)), odometer: at, oil_type: null, filter_type: null, notes: null, ...extra };
+      return { id: "ps-" + key, user_id: UID, item: key, date: dateAgo(Math.round(lastAgo + (last.odometer - at) / pace)), odometer: at, oil_type: null, filter_type: null, notes: null, ...extra };
     };
     D.oil_changes = [service("oil", { oil_type: "Mobil 1 0W-20", filter_type: model === "grc" ? C.FACTORY_FILTER : null }), service("tires")].filter(Boolean);
     D.profile.settings = { ...D.profile.settings, serviceStart: first.odometer };
