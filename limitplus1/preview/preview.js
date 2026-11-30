@@ -253,7 +253,7 @@
     };
     D.oil_changes = [service("oil", { oil_type: "Mobil 1 0W-20", filter_type: model === "grc" ? C.FACTORY_FILTER : null }), service("tires")].filter(Boolean);
     D.profile.settings = { ...D.profile.settings, serviceStart: first.odometer };
-    D.seeded = true;
+    D.seeded = true; D.seededPumps = one ? "one" : "two";
   }
 
   // ---------- the database client ----------
@@ -288,8 +288,10 @@
       }
       if (st.op === "update") {
         rows.filter(match).forEach((r) => Object.assign(r, clone(st.payload)));
-        // The first time a car is set up, the sample owner's log appears.
+        // The first time a car is set up, the sample owner's log appears. Switching between one and two pumps swaps it for
+        // the other kind (E85-only fills, or blends), so each way of filling up shows sample fills that fit it.
         if (table === "profiles" && st.payload.settings && st.payload.settings.setupDone && !D.seeded) seed(D.profile.settings);
+        else if (table === "profiles" && st.payload.settings && D.seeded && D.seededPumps && (D.profile.settings.pumps === "one" ? "one" : "two") !== D.seededPumps) seed(D.profile.settings);
         save(); return { data: null, error: null };
       }
       if (st.op === "delete") {

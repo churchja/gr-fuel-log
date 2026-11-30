@@ -11,7 +11,7 @@
   const num = C.num;
   const today = () => new Date().toLocaleDateString("en-CA");
   const fmtDate = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
-  const APP_VERSION = 46, APP_DATE = "2026-11-30"; // bump with the ?v= numbers in index.html and sw.js
+  const APP_VERSION = 47, APP_DATE = "2026-11-30"; // bump with the ?v= numbers in index.html and sw.js
   const fmtShort = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
   const money = (x) => x === null || x === undefined ? "—" : "$" + Number(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const miles = (x) => Math.round(x).toLocaleString("en-US");
@@ -1130,7 +1130,7 @@
   function vCar(first) {
     const st = S.settings;
     const f = S.carForm || (S.carForm = { ...st, model: carModel(), year: st.year ? String(st.year) : "", trans: st.trans || "", tuneLimit: st.tuneLimitNotSure ? "50ns" : st.tuneLimit, handle: S.profile.handle || "",
-      receiptOn: st.receiptMode !== "off", pkg: st.pkg || "", pumps: st.pumps || (first ? "one" : "two"), forumName: st.forumName || "", instagram: st.instagram || "", error: "" });
+      receiptOn: st.receiptMode !== "off", pkg: st.pkg || "", pumps: st.pumps || (first ? (P && P.defaultPumps) || "one" : "two"), forumName: st.forumName || "", instagram: st.instagram || "", error: "" });
     const seg = (key, opts, label) => `<div class="seg" role="group" aria-label="${label}">${opts.map(([v, l]) => `<button type="button" data-act="set" data-k="${key}" data-v="${v}" aria-pressed="${String(f[key]) === String(v)}">${l}</button>`).join("")}</div>`;
     const mx = C.maxTarget({ tuneLimit: Number(String(f.tuneLimit).replace("ns", "")) });
     const pickField = (label, key, kind, id) => `<div class="field"><span id="${id}-l">${label}</span><button type="button" id="${id}" class="pickbtn" data-act="pickPrimary" data-p="${kind}" aria-labelledby="${id}-l ${id}"><span class="stack" style="gap:2px;min-width:0">${f[key] ? esc(f[key]) : `<span class="muted">Choose station</span>`}${f[key] && !f[key + "Id"] ? `<span class="small muted">Not matched to the shared list yet. Tap to match it.</span>` : ""}</span>${icon("chevron", 18)}</button>${f[key] && !first ? `<button type="button" class="link" data-act="clearPrimary" data-k="${key}" style="justify-self:start">Remove</button>` : ""}</div>`;
@@ -1206,7 +1206,7 @@
   }
   async function saveCar() {
     const f = S.carForm; f.error = "";
-    const first = needsSetup(), s = { ...S.settings };
+    const first = needsSetup(), s = { ...S.settings }, wasOne = onePump();
     const fail = (m) => { f.error = m; render(); };
     for (const k of ["target", "tuneLimit", "gasGrade"]) s[k] = Number(String(f[k]).replace("ns", ""));
     s.tuneLimitNotSure = String(f.tuneLimit) === "50ns";
@@ -1228,7 +1228,9 @@
     if (s.year && num(s.serviceStart) === null && odoNow() > 0) s.serviceStart = odoNow();
     s.target = Math.min(s.target, C.maxTarget(s));
     if (!(await saveSettings(s, String(f.handle || "").trim()))) return fail("Couldn't save. Check your connection and try again.");
-    if (first && P && P.preview) await loadAll(); // the preview's sample log appears once a car is set up
+    // The preview's sample log appears once a car is set up, and is swapped for the other kind when the owner switches
+    // between one and two pumps.
+    if (P && P.preview && (first || wasOne !== (s.pumps === "one"))) await loadAll();
     if (s.year && info.car && !info.checked) sb.rpc("report_unchecked_year", { p_model: carModel(), p_year: s.year }).then(() => {}, () => {});
     // Saved: this replaces a "Station set · Undo" note from the form, which would otherwise cover the pump plan.
     if (S.form && !!S.form.one !== (s.pumps === "one")) S.form = null; // a form made for the other way of filling up

@@ -36,6 +36,7 @@ window.PARTNER = {
     ]
   },
   "demo": true,
+  "defaultPumps": "two",
   "logo": {
     "light": "logo.svg",
     "dark": "logo.svg",

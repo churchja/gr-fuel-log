@@ -9,6 +9,7 @@ window.PARTNER = {
   tagline: "Exactly how much E85 to pump for your LIMIT+1 flex fuel kit and tune, a fill log that learns your station's real E85, and service reminders for your car.",
   logo: { light: "logo-black.png", dark: "logo-white.png", alt: "LIMIT+1" },
   storageKey: "lp1",                // its own sign-in on the phone, separate from GR Fuel Log's
+  defaultPumps: "two",              // LIMIT+1's kit owners blend, so setup opens on "Yes, two pumps"
   // The how-to video linked from More. For now this is GR Fuel Log's own video (same steps, GR Fuel Log's look);
   // swap in a LIMIT+1 one when there is one, or delete the line to show no link.
   howTo: "https://www.youtube.com/shorts/j4VIa6ebGZo",

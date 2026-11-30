@@ -195,6 +195,40 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
     await ctx.close();
   }
 
+  // 13 A blend-kit company's demo opens on "Yes, two pumps"; either choice works, switching swaps the sample log, and
+  // Start over opens on the company's default again
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }); const p = await ctx.newPage();
+    p.on("pageerror", (e) => errors.push(String(e))); p.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+    await p.route("**/*", (r) => {
+      const u = r.request().url();
+      if (u.startsWith("http://localhost:4173/")) { const f = W + new URL(u).pathname; return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ path: f }) : r.fulfill({ status: 404, body: "" }); }
+      if (/fonts\.(googleapis|gstatic)/.test(u)) return r.continue();
+      outside.push(u); return r.abort();
+    });
+    const stops = () => p.evaluate(() => [...new Set(window.__preview.data().fills.map((f) => f.stops.length))].join());
+    await p.goto("http://localhost:4173/demo/csg/index.html"); await p.click("[data-act=previewStart]"); await p.waitForSelector("text=Set up your car");
+    const def = await p.locator("[data-k=pumps][aria-pressed=true]").innerText();
+    expect(/two pumps/.test(def) && await p.locator("h2:has-text('Blend')").count() === 1, "CounterSpace's demo should open on two pumps");
+    await p.click("[data-k=pumps][data-v=one]"); await p.click("[data-k=model][data-v=grc]"); await p.click("[data-k=year][data-v='2024']");
+    await p.click("#c-e85"); await p.fill("#pickQ", "911 Tek"); await p.click('.srow:has-text("911 Tek Dr")'); await p.waitForSelector("text=Set up your car");
+    await p.click("button:has-text('Save and start')"); await p.waitForSelector("h1:has-text('Fill up')");
+    const oneLog = await stops();
+    await p.evaluate(() => { location.hash = "car"; }); await p.waitForSelector("h1:has-text('Your car')");
+    await p.click("[data-k=pumps][data-v=two]"); await p.waitForSelector("h2:has-text('Blend')"); await p.click("button:has-text('Save')"); await p.waitForSelector("h1:has-text('Pump plan')");
+    const twoLog = await stops();
+    await p.evaluate(() => { location.hash = "history"; }); await p.waitForSelector("h1:has-text('History')");
+    const blendHistory = /average blend/i.test(await p.locator("#app").innerText());
+    await p.evaluate(() => { location.hash = "car"; }); await p.waitForSelector("h1:has-text('Your car')");
+    await p.click("[data-k=pumps][data-v=one]"); await p.click("button:has-text('Save')"); await p.waitForSelector("h1:has-text('Fill up')");
+    const backLog = await stops();
+    await p.click("[data-preview-reset]"); await p.waitForSelector("[data-act=previewStart]"); await p.click("[data-act=previewStart]"); await p.waitForSelector("text=Set up your car");
+    const again = await p.locator("[data-k=pumps][aria-pressed=true]").innerText();
+    console.log("13 CounterSpace: opens on", def, "| one-pump log stops:", oneLog, "| after switching to two:", twoLog, blendHistory ? "(blend History)" : "", "| back to one:", backLog, "| after Start over:", again);
+    expect(oneLog === "1" && twoLog === "2" && blendHistory && backLog === "1" && /two pumps/.test(again), "switching between one and two pumps should swap the sample log, and Start over should open on the company's default");
+    await ctx.close();
+  }
+
   console.log("outside:", outside.length ? outside : "none", "| errors:", errors.length ? errors : "none");
   expect(!outside.length && !errors.length, "reached outside or threw errors");
   await browser.close();

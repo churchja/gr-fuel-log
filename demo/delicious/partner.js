@@ -47,6 +47,7 @@ window.PARTNER = {
     ]
   },
   "demo": true,
+  "defaultPumps": "two",
   "logo": {
     "light": "logo.png",
     "dark": "logo.png",
