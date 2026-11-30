@@ -241,6 +241,16 @@ const W = path.resolve(__dirname, "..");
   await page.fill("#f-odo", "46000");
   log("7f typed 46000:", await page.locator("#f-odo-hint").innerText(), "| class:", await page.getAttribute("#f-odo-hint", "class"));
   await shot("odo-hint");
+  // An extra digit (ten times the last reading) would put every service reminder at "Due now". The app asks once.
+  await page.fill("#f-odo", "466520");
+  const jumpHint = await page.locator("#f-odo-hint").innerText();
+  await page.click("button:has-text('Save fill')"); await page.waitForSelector(".note-err");
+  const firstTap = await page.locator(".note-err").innerText();
+  await page.click("button:has-text('Save fill')"); await page.waitForFunction(() => !/extra digit/.test((document.querySelector(".note-err") || {}).textContent || ""));
+  const secondTap = await page.locator(".note-err").innerText();
+  log("7g extra digit:", jumpHint, "| first Save:", firstTap, "| second Save:", secondTap);
+  if (!/Check for an extra digit/.test(jumpHint) || !/tap Save fill again/.test(firstTap) || /extra digit/.test(secondTap)) throw new Error("the odometer typo check should ask once, then let the fill through");
+  if (await page.evaluate(() => window.__db.fills.some((f) => f.odometer === 466520))) throw new Error("the mistyped reading was saved");
   await page.click("[data-act=cancelFill]"); await page.waitForSelector("text=History");
   await shot("history");
   await page.evaluate(() => { location.hash = "community"; }); await page.waitForSelector("text=Stations members use");
@@ -273,7 +283,7 @@ const W = path.resolve(__dirname, "..");
   await page.waitForSelector("text=E85 stations as of");
   const about = (await page.locator("#app").innerText()).replace(/\n+/g, " | ");
   log("8e about:", about);
-  if (!/Version 39/.test(about) || !/7,056 E85 stations as of Nov 22, 2026/.test(about) || !/E85prices\.com, updated Nov 22, 2026: 6,316 stations listed, 2,239 of them not on the DOE list \(9 added, 0 removed\), 31 with a price/.test(about) || !/U\.S\. DOE, updated Nov 16, 2026: 4,817 stations \(5 added\)/.test(about)) throw new Error("About version or station summary wrong");
+  if (!/Version 40/.test(about) || !/7,056 E85 stations as of Nov 22, 2026/.test(about) || !/E85prices\.com, updated Nov 22, 2026: 6,316 stations listed, 2,239 of them not on the DOE list \(9 added, 0 removed\), 31 with a price/.test(about) || !/U\.S\. DOE, updated Nov 16, 2026: 4,817 stations \(5 added\)/.test(about)) throw new Error("About version or station summary wrong");
   await shot("about");
   await page.evaluate(() => { location.hash = "car"; }); await page.waitForSelector("text=Your data");
   await page.click("[data-act=clearPrimary][data-k=primaryGas]"); await page.waitForSelector("#toast:not([hidden])");
@@ -446,6 +456,11 @@ const W = path.resolve(__dirname, "..");
   // Editing an entry from the done list
   await page.click(".item:has-text('Mobil 1 0W-20')"); await page.waitForSelector("text=Edit this entry");
   log("18d edit entry:", await page.locator("h1").innerText(), "| oil:", await page.inputValue("#o-oil"));
+  await page.fill("#o-odo", "597000"); await page.click("button:has-text('Save changes')"); await page.waitForSelector(".note-err");
+  const svcJump = await page.locator(".note-err").innerText();
+  log("18e extra digit on a service entry:", svcJump);
+  expect(/past your latest reading \(59,700 mi\)/.test(svcJump) && /tap Save changes again/.test(svcJump), "a service entry far past the latest reading should ask first");
+  expect(await page.evaluate(() => window.__db.oil_changes.find((o) => o.id === "o1").odometer) === 57000, "the mistyped service reading was saved");
   await page.fill("#o-odo", "57100"); await page.click("button:has-text('Save changes')"); await page.waitForFunction(() => window.__db.oil_changes.find((o) => o.id === "o1").odometer === 57100);
   // More shows Service with what's next
   await page.evaluate(() => { location.hash = "more"; }); await page.waitForSelector("text=Signed in as");

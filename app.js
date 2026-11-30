@@ -11,7 +11,7 @@
   const num = C.num;
   const today = () => new Date().toLocaleDateString("en-CA");
   const fmtDate = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
-  const APP_VERSION = 39, APP_DATE = "2026-11-30"; // bump with the ?v= numbers in index.html and sw.js
+  const APP_VERSION = 40, APP_DATE = "2026-11-30"; // bump with the ?v= numbers in index.html and sw.js
   const fmtShort = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
   const money = (x) => x === null || x === undefined ? "—" : "$" + Number(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const miles = (x) => Math.round(x).toLocaleString("en-US");
@@ -401,14 +401,30 @@
   function lastFill() {
     return [...S.fills].filter((x) => num(x.odometer) !== null).sort((a, b) => String(a.date).localeCompare(String(b.date)) || Number(a.odometer) - Number(b.odometer)).pop() || null;
   }
+  // More than this since the fill before is almost always a typo, usually an extra digit. Saved, it would put every
+  // service reminder at "Due now", so the app asks once before saving it.
+  const ODO_JUMP = 3000;
+  // The fill just before this one by date (never the fill itself), to check its odometer reading against.
+  function prevFill(f) {
+    return [...S.fills].filter((x) => x.id !== f.id && num(x.odometer) !== null && String(x.date) <= String(f.date))
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)) || Number(a.odometer) - Number(b.odometer)).pop() || null;
+  }
+  function odoCheck(f) {
+    const prev = prevFill(f), odo = num(f.odometer);
+    if (!prev || odo === null) return null;
+    const gap = odo - Number(prev.odometer), at = `${miles(prev.odometer)} mi on ${fmtShort(prev.date)}`;
+    if (gap <= 0) return { ok: false, text: `That's not more than your last fill (${at}). Check the reading.` };
+    if (gap > ODO_JUMP) return { ok: false, text: `That's ${miles(gap)} mi since your last fill (${at}). Check for an extra digit.` };
+    return { ok: true, text: `${miles(gap)} mi since your last fill (${at}).` };
+  }
   function odoHint() {
     const f = S.form, last = lastFill();
     if (f && f.id && f.noOdo && num(f.odometer) === null) return { text: "No odometer reading on this fill. You can leave it blank.", warn: false };
-    if (!f || f.id || !last) return { text: "", warn: false };
-    const at = `${miles(last.odometer)} mi on ${fmtShort(last.date)}`, odo = num(f.odometer);
-    if (odo === null) return { text: `Last fill: ${at}.`, warn: false };
-    if (odo <= Number(last.odometer)) return { text: `That's not more than your last fill (${at}). Check the reading.`, warn: true };
-    return { text: `${miles(odo - Number(last.odometer))} mi since your last fill (${at}).`, warn: false };
+    if (!f || !last) return { text: "", warn: false };
+    const c = odoCheck(f);
+    if (f.id) return c && !c.ok ? { text: c.text, warn: true } : { text: "", warn: false }; // editing: only speak up when it looks wrong
+    if (num(f.odometer) === null) return { text: `Last fill: ${miles(last.odometer)} mi on ${fmtShort(last.date)}.`, warn: false };
+    return c ? { text: c.text, warn: !c.ok } : { text: "", warn: false };
   }
   function updateOdoHint() { const el = $("#f-odo-hint"); if (!el) return; const h = odoHint(); el.textContent = h.text; el.className = h.warn ? "small note-warn" : "small muted"; }
   function vLog() {
@@ -512,6 +528,8 @@
     const odo = num(f.odometer);
     if (odo === null ? !(f.id && f.noOdo) : odo <= 0) return fail("Enter the odometer reading.");
     if (odo !== null && odo >= 2000000) return fail("Check the odometer reading. It's over 2 million miles.");
+    const chk = odo === null ? null : odoCheck(f);
+    if (chk && !chk.ok && f.odoOk !== odo) { f.odoOk = odo; return fail(`${chk.text} If it's right, tap Save fill again.`); }
     const dte = num(f.dte);
     if (dte !== null && dte < 0) return fail("Miles to empty can't be negative.");
     if (dte !== null && dte >= 1000) return fail("Check the miles to empty. It's 1,000 or more.");
@@ -819,6 +837,10 @@
     if (!/^\d{4}-\d\d-\d\d$/.test(f.date)) { f.error = "Enter the date."; return render(); }
     const odo = num(f.odometer); if (odo === null || odo <= 0) { f.error = "Enter the odometer reading."; return render(); }
     if (odo >= 2000000) { f.error = "Check the odometer reading. It's over 2 million miles."; return render(); }
+    const now = odoNow();
+    if (now && odo > now + ODO_JUMP && f.odoOk !== odo) {
+      f.odoOk = odo; f.error = `That's ${miles(odo - now)} mi past your latest reading (${miles(now)} mi). Check for an extra digit. If it's right, tap ${f.id ? "Save changes" : "Save as done"} again.`; return render();
+    }
     if (isOil && !oil) { f.error = "Choose or add the oil."; return render(); }
     const row = { item: f.item || "oil", date: f.date, odometer: odo, oil_type: isOil ? oil : null, filter_type: isOil ? filter || null : null, notes: String(f.notes || "").trim() || null };
     const res = f.id ? await sb.from("oil_changes").update(row).eq("id", f.id) : await sb.from("oil_changes").insert(row);
