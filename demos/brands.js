@@ -166,6 +166,18 @@ module.exports = {
     partner: { ...base("eFlexFuel", "eFlexFuel"), id: "eflex", storageKey: "eflex",
       contact: { phone: "833-539-3835", website: "https://eflexfuel.com" },
       promo: { items: [{ name: "eFlexPro E85 conversion kit", url: "https://eflexfuel.com", models: ["grc"] }, { name: "eFlexPlus", url: "https://eflexfuel.com", models: ["grc"] }] } },
+    // Pekka Salo (CTO, StepOne Tech) replied Nov 30: eFlexPro already adjusts the engine for any blend, and eFlexGauge shows
+    // the ethanol content. So this deck skips the tune-limit pitch and shows what the app adds next to their kit.
+    slides: {
+      tuneLimit: 85, // the kit runs any blend, so no red line at E50
+      order: ["open", "problem", "gallons", "gauge", "learns", "cost", "service", "brand", "sale", "support", "cars", "runs", "close"],
+      captions: {
+        problem: ["ask", "The question at the pump", "Which fuel, and how much?", "eFlexPro runs well on any blend. Your customers still decide what to buy at every fill, and pump E85 changes with the station and the season."],
+        gallons: ["yours", "For your customers", "The exact gallons for the blend they want", "They pick a blend: E85 for the lowest price, or less in winter. The app says how many gallons of each fuel lands on it."],
+        gauge: ["yours", "For your customers", "Made to sit next to eFlexGauge", "The gauge shows what is in the tank now. They enter that reading, and the app plans the next fill and keeps the history."],
+        cost: ["yours", "For your customers", "What E85 really saves", "Every fill is logged from a receipt photo, so they see their real cost per mile on each blend."],
+      },
+    },
     css: `:root { --bg: #f4f4f4; --surface: #ffffff; --sunken: #ececec; --ink: #111111; --muted: #5c5c5c; --line: #dcdcdc; --accent: #e04a00; --accent-ink: #ffffff; --accent-text: #c23f00; --highlight: #ffe6d9;
         --go: #000000; --go-ink: #ffffff; --go-edge: #000000; --readout: #000000; --readout-ink: #ffffff; --brand: #ff5500; --promo-bg: #000000;
         --display: Oswald, "Arial Narrow", sans-serif; --body: "Public Sans", "Segoe UI", sans-serif; }

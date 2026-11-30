@@ -14,7 +14,6 @@ const FRAME = { csg: ["#ee001c", "", 1.5], visconti: ["#e0281e", "#ffffff"], del
   eflex: ["#ff5500"], afd: ["#84c44c", "#ffffff"], m034: ["#fff200"], zzp: ["#ffffff", "", 1.6] };
 
 const SHAPES = { vertical: { width: 1080, height: 1920 }, landscape: { width: 1920, height: 1080 } };
-const TOTAL = 12; // scenes with a caption, for the progress bar
 const YOURS = ["yours", "For your customers"], REQUEST = ["request", "On request"];
 // The captions. `d` is a demo company (null for LIMIT+1); a look-only demo's cars aren't in the app yet.
 const captions = (d) => {
@@ -38,10 +37,15 @@ const captions = (d) => {
     runs: [...LIMIT, "Nothing for you to build or run", "No app store. iPhone and Android. Each customer is approved before it opens. Shady Acres LLC keeps it running and up to date."],
   };
 };
-const ORDER = Object.keys(captions(null));
+// The scenes in order. A demo company can set its own order and wording in demos/brands.js (`slides`), for example
+// when its kit already handles any blend, so the deck speaks to what that company's customers need.
+const DEFAULT_ORDER = ["open", "problem", "gallons", "learns", "service", "brand", "sale", "support", "tuner", "shop", "cars", "share", "runs", "close"];
 
 async function record(browser, who, shapeName) {
-  const d = who === "lp1" ? null : DEMOS[who], CAP = captions(d);
+  const d = who === "lp1" ? null : DEMOS[who];
+  const CAP = { ...captions(d), ...((d && d.slides && d.slides.captions) || {}) };
+  const order = (d && d.slides && d.slides.order) || DEFAULT_ORDER;
+  const captioned = order.filter((k) => CAP[k]);
   const size = SHAPES[shapeName], label = d ? d.title.replace(/[^A-Za-z0-9]+/g, "-") : "LIMIT1", name = `${label}-Flex-Fuel-sales-${shapeName}`;
   const ctx = await browser.newContext({ viewport: size, deviceScaleFactor: 2, colorScheme: "light" });
   const outside = await route(ctx, { history: true });
@@ -61,6 +65,7 @@ async function record(browser, who, shapeName) {
   else { await app.locator("#email").fill("you@example.com"); await app.locator("text=Send me a code").click(); await app.locator("#code").fill("482913"); await app.locator("button:has-text('Sign in')").click(); }
   await app.locator("[data-k=model][data-v=grc]").click(); await app.locator("[data-k=year][data-v='2024']").click();
   if (!d) await app.locator("[data-k=pkg][data-v=kit]").click();
+  if (d && d.slides && d.slides.tuneLimit) await app.locator(`[data-k=tuneLimit][data-v='${d.slides.tuneLimit}']`).click();
   await app.locator("#c-e85").click(); await app.locator('.srow:has-text("911 Tek Dr")').click();
   await app.locator("button:has-text('Save and start')").click(); await app.locator("h1:has-text('Pump plan')").waitFor();
   if (!d) { await frame.evaluate(() => { setTimeout(() => location.reload(), 0); }); await page.waitForTimeout(400); }
@@ -72,7 +77,7 @@ async function record(browser, who, shapeName) {
   await page.waitForTimeout(600);
 
   const stage = (fn, ...args) => page.evaluate(([f, a]) => window.stage[f](...a), [fn, args]);
-  const caption = (key) => stage("caption", ...CAP[key], ORDER.indexOf(key) + 1, TOTAL);
+  const caption = (key) => stage("caption", ...CAP[key], captioned.indexOf(key) + 1, captioned.length);
   const hold = (ms) => page.waitForTimeout(ms);
   const ring = async (loc) => { await loc.scrollIntoViewIfNeeded(); const b = await loc.boundingBox(); if (b) await stage("ring", b.x, b.y, b.width, b.height); };
   const go = async (hash, sel) => { await frame.evaluate((h) => { location.hash = h; }, hash); await app.locator(sel).first().waitFor(); await frame.evaluate(() => { const t = document.querySelector("#toast"); if (t) t.hidden = true; }); };
@@ -86,46 +91,74 @@ async function record(browser, who, shapeName) {
     if (ringed) await hold(1400);
   };
 
-  await snap("open");
-  await caption("problem"); await stage("card", null); await hold(900); await snap("problem");
-
-  await caption("gallons");
-  await app.locator("#dte").fill("34"); await app.locator("#sensor").fill("38");
-  await frame.waitForFunction(() => /gal/.test(document.querySelector("#readout").innerText));
-  await frame.evaluate(() => document.activeElement && document.activeElement.blur());
-  await hold(500); await ring(app.locator("#readout")); await snap("gallons", true);
-
-  await caption("learns"); await go("learned", "h1:has-text('What the app has learned')");
-  await hold(500); await ring(app.locator("#app section.dark").first()); await snap("learns", true);
-
-  await caption("service"); await go("service", "h1:has-text('Service')");
-  await hold(500); await ring(app.locator(".item:has-text('Engine oil and filter')").first()); await snap("service", true);
-
-  await caption("brand"); await go("history", "h1:has-text('History')");
-  await hold(500); await ring(app.locator(".brandbar img")); await snap("brand", true);
-
-  await caption("sale"); await go("pump", "h1:has-text('Pump plan')");
-  await hold(500); await ring(app.locator("#promo")); await snap("sale", true);
-
-  await caption("support"); await go("about", "text=E85 stations as of");
-  await hold(500); await ring(d ? app.locator("#app section.card").first() : app.locator("a.item:has-text('Support request')")); await snap("support", true);
-
-  await caption("tuner"); await go("history", "h1:has-text('History')"); await mocks.tuner(frame);
-  await hold(500); await ring(app.locator("#mock-tuner")); await snap("tuner", true);
-
-  await caption("shop"); await go("service", "h1:has-text('Service')");
-  await app.locator(".item:has-text('Engine oil and filter')").first().click(); await app.locator("h1:has-text('Engine oil and filter')").waitFor(); await mocks.shop(frame, d ? d.title : undefined);
-  await hold(500); await ring(app.locator("#mock-shop")); await snap("shop", true);
-
-  await caption("cars"); await go("car", "text=Gas grade you mix with"); await mocks.cars(frame, d ? "Your car" : undefined);
-  await hold(500); await ring(app.locator('[aria-label="Model"]')); await snap("cars", true);
-
-  await caption("share"); await go("history", "h1:has-text('History')"); await hold(400); await mocks.share(frame, mark && { name: mark.name, logo: mark.logo, plate: mark.plate }); await snap("share");
-
-  await caption("runs"); await mocks.clear(frame); await go("more", "[data-act=signOut]");
-  await frame.evaluate(() => document.querySelector("[data-act=signOut]").click()); await app.locator(d ? "[data-act=previewStart]" : "#email").waitFor(); await snap("runs");
-
-  await stage("card", "close"); await snap("close");
+  const SCENES = {
+    open: async () => { await snap("open"); },
+    problem: async () => { await caption("problem"); await stage("card", null); await hold(900); await snap("problem"); },
+    gallons: async () => {
+      await caption("gallons"); await go("pump", "h1:has-text('Pump plan')");
+      await app.locator("#dte").fill("34"); await app.locator("#sensor").fill("38");
+      await frame.waitForFunction(() => /gal/.test(document.querySelector("#readout").innerText));
+      await frame.evaluate(() => document.activeElement && document.activeElement.blur());
+      await hold(500); await ring(app.locator("#readout")); await snap("gallons", true);
+    },
+    // The flex sensor reading box on the pump screen: what a gauge shows goes in here.
+    gauge: async () => {
+      await caption("gauge"); await go("pump", "h1:has-text('Pump plan')");
+      await hold(500); await ring(app.locator("label[for=sensor]")); await snap("gauge", true);
+    },
+    learns: async () => {
+      await caption("learns"); await go("learned", "h1:has-text('What the app has learned')");
+      await hold(500); await ring(app.locator("#app section.dark").first()); await snap("learns", true);
+    },
+    // Cost per mile by blend, from the logged receipts (Community, More numbers).
+    cost: async () => {
+      await caption("cost"); await go("community", "text=owners sharing");
+      await app.locator("[data-act=moreNumbers]").click(); await app.locator("h2:has-text('Cost per mile by blend')").waitFor();
+      await frame.evaluate(() => { const h = [...document.querySelectorAll("h2")].find((x) => /Cost per mile by blend/.test(x.textContent)); h.closest("section").scrollIntoView({ block: "center" }); });
+      await hold(500); await ring(app.locator("section.card:has(h2:has-text('Cost per mile by blend'))")); await snap("cost", true);
+    },
+    service: async () => {
+      await caption("service"); await go("service", "h1:has-text('Service')");
+      await hold(500); await ring(app.locator(".item:has-text('Engine oil and filter')").first()); await snap("service", true);
+    },
+    brand: async () => {
+      await caption("brand"); await go("history", "h1:has-text('History')");
+      await hold(500); await ring(app.locator(".brandbar img")); await snap("brand", true);
+    },
+    sale: async () => {
+      await caption("sale"); await go("pump", "h1:has-text('Pump plan')");
+      await hold(500); await ring(app.locator("#promo")); await snap("sale", true);
+    },
+    support: async () => {
+      await caption("support"); await go("about", "text=E85 stations as of");
+      await hold(500); await ring(d ? app.locator("#app section.card").first() : app.locator("a.item:has-text('Support request')")); await snap("support", true);
+    },
+    tuner: async () => {
+      await caption("tuner"); await go("history", "h1:has-text('History')"); await mocks.tuner(frame);
+      await hold(500); await ring(app.locator("#mock-tuner")); await snap("tuner", true); await mocks.clear(frame);
+    },
+    shop: async () => {
+      await caption("shop"); await go("service", "h1:has-text('Service')");
+      await app.locator(".item:has-text('Engine oil and filter')").first().click(); await app.locator("h1:has-text('Engine oil and filter')").waitFor(); await mocks.shop(frame, d ? d.title : undefined);
+      await hold(500); await ring(app.locator("#mock-shop")); await snap("shop", true); await mocks.clear(frame);
+    },
+    cars: async () => {
+      await caption("cars"); await go("car", "text=Gas grade you mix with"); await mocks.cars(frame, d ? "Your car" : undefined);
+      await hold(500); await ring(app.locator('[aria-label="Model"]')); await snap("cars", true);
+    },
+    share: async () => {
+      await caption("share"); await go("history", "h1:has-text('History')"); await hold(400); await mocks.share(frame, mark && { name: mark.name, logo: mark.logo, plate: mark.plate }); await snap("share");
+    },
+    runs: async () => {
+      await caption("runs"); await mocks.clear(frame); await go("more", "[data-act=signOut]");
+      await frame.evaluate(() => document.querySelector("[data-act=signOut]").click()); await app.locator(d ? "[data-act=previewStart]" : "#email").waitFor(); await snap("runs");
+    },
+    close: async () => { await stage("card", "close"); await snap("close"); },
+  };
+  for (const key of order) {
+    if (!SCENES[key]) throw new Error(`${name}: no scene called ${key}`);
+    await SCENES[key]();
+  }
   await ctx.close();
   if (outside.length || errors.length) throw new Error(`${name}: reached outside (${outside.join(", ")}) or threw errors (${errors.join(" | ")})`);
 
