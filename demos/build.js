@@ -36,7 +36,7 @@ for (const [id, b] of Object.entries(BRANDS)) {
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="../../icons/icon-192.png" type="image/png">
 <link rel="stylesheet" href="../../app.css?v=${V}">
-<link rel="stylesheet" href="../../limitplus1/partner.css?v=1">
+<link rel="stylesheet" href="../../limitplus1/partner.css?v=2">
 <link rel="stylesheet" href="brand.css?v=${V}">
 </head>
 <body class="partner">

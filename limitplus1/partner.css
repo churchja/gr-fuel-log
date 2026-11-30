@@ -34,8 +34,9 @@
 .powered b { color: var(--brand); font-weight: 600; }
 
 /* The slim scrolling LIMIT+1 bar above the bottom menu */
+/* As wide as the app's column (the phone's screen, or 560px centered in a wide browser), never the whole window. */
 .promo { position: relative; overflow: hidden; height: 32px; background: var(--promo-bg); color: #ffffff; font: 500 13px/32px var(--body);
-  margin: 0 calc(-1 * max(6px, env(safe-area-inset-right, 0px))) 0 calc(-1 * max(6px, env(safe-area-inset-left, 0px))); }
+  width: min(100vw, 560px); left: 50%; margin: 0 0 0 calc(min(100vw, 560px) / -2); }
 .promo .track { display: flex; width: max-content; white-space: nowrap; will-change: transform; animation: promo-scroll var(--dur, 60s) linear infinite; }
 .promo .half { display: flex; flex: none; align-items: center; }
 .promo:hover .track, .promo:focus-within .track, .promo.paused .track { animation-play-state: paused; }
