@@ -46,7 +46,7 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
   const est = (await page.locator("#fillEst").innerText()).replace(/\s+/g, " "), odo = Number(await page.inputValue("#f-odo")), hint = await page.locator("#f-odo-hint").innerText();
   console.log("3 DTE 35:", est, "| odometer", odo, "|", hint, "| gallons hint", await page.getAttribute("#ga0", "placeholder"));
   expect(/~10\.5 gal/.test(est) && /\$25\.1\d/.test(est) && /\$2\.39 a gallon/.test(est) && /2\.7 gal are left at 35 miles to empty/.test(est), "the estimate is wrong");
-  expect(odo - last > 180 && odo - last < 260 && /mi since your last fill/.test(hint) && (await page.getAttribute("#ga0", "placeholder")) === "~10.5", "the odometer or gallons hint doesn't follow the estimate");
+  expect(odo - last > 180 && odo - last < 260 && /mi since your last fill/.test(hint) && (await page.getAttribute("#ga0", "placeholder")) === "10.5", "the odometer or gallons hint doesn't follow the estimate");
 
   // 4 Gas for this fill: the estimate uses the gas price. Ethanol readings are there when wanted.
   await page.click("[data-act=stopKind][data-k=gas]"); await page.waitForFunction(() => /\$3\.89 a gallon/.test(document.querySelector("#fillEst").innerText));

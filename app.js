@@ -11,7 +11,7 @@
   const num = C.num;
   const today = () => new Date().toLocaleDateString("en-CA");
   const fmtDate = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
-  const APP_VERSION = 42, APP_DATE = "2026-11-30"; // bump with the ?v= numbers in index.html and sw.js
+  const APP_VERSION = 43, APP_DATE = "2026-11-30"; // bump with the ?v= numbers in index.html and sw.js
   const fmtShort = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
   const money = (x) => x === null || x === undefined ? "—" : "$" + Number(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const miles = (x) => Math.round(x).toLocaleString("en-US");
@@ -481,7 +481,7 @@
   function updateFillEst() {
     const el = $("#fillEst"); if (!el || !S.form) return;
     el.innerHTML = fillEstHtml(); el.classList.toggle("idle", !fillEstimate());
-    const g = $("#ga0"), e = fillEstimate(); if (g) g.placeholder = e ? "~" + e.gal.toFixed(1) : "";
+    const g = $("#ga0"), e = fillEstimate(); if (g) g.placeholder = e ? e.gal.toFixed(1) : "";
   }
   function vFill() {
     if (S.view === "pump" && (!S.form || S.form.id || !S.form.one)) S.form = newForm();
@@ -589,7 +589,7 @@
   function updateSummary() { const el = $("#f-summary"); if (el) el.textContent = formSummary(); }
   // The pump plan's gallons, shown faded in the first stop of that fuel as a reminder.
   function planGalHint(i) {
-    if (S.form && S.form.one) { const e = fillEstimate(); return e ? ` placeholder="~${e.gal.toFixed(1)}"` : ""; }
+    if (S.form && S.form.one) { const e = fillEstimate(); return e ? ` placeholder="${e.gal.toFixed(1)}" aria-description="About ${e.gal.toFixed(1)} gallons to fill"` : ""; }
     const f = S.form, st = f && f.stops[i], g = f && f.planGal && st ? f.planGal[st.kind] : null;
     if (!g || f.stops.findIndex((x) => x.kind === st.kind) !== i) return "";
     return ` placeholder="${esc(g)}" aria-description="Pump plan: ${esc(g.replace("~", "about "))} gallons"`;
@@ -845,7 +845,7 @@
     const next = V.sortRows(serviceState().rows).filter((r) => r.level !== "off")[0];
     const items = [
       ["service", "Service", next && next.dueMiles !== null ? `Next: ${next.name}. ${dueTxt(next)}` : "Oil changes and scheduled service reminders", next ? svcChip(next) : ""],
-      ["learned", "What the app has learned", "E85 strength, your sensor, fuel left, accuracy", ""],
+      ["learned", "What the app has learned", onePump() ? "E85 strength, fuel left" : "E85 strength, your sensor, fuel left, accuracy", ""],
       ["car", "Your car and settings", onePump() ? "Model year, how you fill up, gas, receipts, sharing" : "Model year, target, tune limit, gas, receipts, sharing", ""],
       ...(HOWTO ? [[HOWTO, "How to use the app", "A one-minute video on YouTube", ""]] : []),
       P ? ["about", "About and contact", `Contact ${P.logo.alt}, the app's version, where its data comes from`, ""] : ["about", "About and disclaimer", "What the app is and where its data comes from", ""],
