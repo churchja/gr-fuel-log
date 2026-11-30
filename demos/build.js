@@ -15,6 +15,14 @@ for (const [id, b] of Object.entries(BRANDS)) {
   const dir = path.join(ROOT, "demo", id); fs.mkdirSync(dir, { recursive: true });
   const ext = /\.svg(\?|$)/.test(b.logo) ? "svg" : "png", logo = `logo.${ext}`;
   if (!fs.existsSync(path.join(dir, logo))) execFileSync("curl", ["-s", "-f", "-o", path.join(dir, logo), b.logo]);
+  // Some sites serve WebP under any name; older iPhones need a real PNG.
+  const head = fs.readFileSync(path.join(dir, logo)).subarray(0, 12).toString("latin1");
+  if (head.startsWith("RIFF") && head.endsWith("WEBP")) {
+    const tmp = path.join(dir, "logo.webp");
+    fs.renameSync(path.join(dir, logo), tmp);
+    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", tmp, path.join(dir, logo)]);
+    fs.unlinkSync(tmp);
+  }
   const partner = { ...b.partner, demo: true, logo: { light: logo, dark: logo, alt: b.title } };
   fs.writeFileSync(path.join(dir, "partner.js"), `// ${b.title}: a demo of the app in their look, made to show them. Built by demos/build.js from demos/brands.js.\nwindow.PARTNER = ${JSON.stringify(partner, null, 2)};\n`);
   fs.writeFileSync(path.join(dir, "brand.css"), `/* ${b.title}'s look, read from ${b.site}. Built by demos/build.js. */\n@import url("https://fonts.googleapis.com/css2?${b.fonts}&display=swap");\n${BASE.light}\n${b.scheme === "dark" ? BASE.dark + "\n" : ""}${b.css.replace(/^ {6}/gm, "")}\n/* The look holds on a phone set to dark: undo the app's dark-mode chip text. */\n.chip.low, .chip.high, .chip.danger { color: #fff; } .chip.target { color: var(--go-ink); }\n.preview-ribbon { background: var(--brand); color: #fff; font: 500 13px/1.3 var(--body); text-align: center; padding: max(6px, env(safe-area-inset-top, 0px)) 12px 6px; }\n.preview-ribbon a { color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }\nbody.signin #app { min-height: calc(100svh - 30px); }\n`);

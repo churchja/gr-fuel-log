@@ -157,9 +157,9 @@ module.exports = {
       .dark, .readout { border: 1px solid #2e2e2e; }
       .brandbar img { height: 30px; } .signin .brandmark img, .brandmark img { height: 52px; }`,
   },
-  // Batch 3 (read Nov 25, 2026). Their cars aren't in the app either. COBB Tuning's site blocks automated visits, so it isn't here.
+  // Batch 3 (read Nov 25, 2026; approved Nov 30): look-only, their cars aren't in the app either. COBB Tuning's site blocks automated visits, so it isn't here.
   eflex: {
-    mockup: true, lookOnly: true, title: "eFlexFuel", site: "https://eflexfuel.com",
+    lookOnly: true, title: "eFlexFuel", site: "https://eflexfuel.com",
     logo: "https://eflexfuel.com/pub/media/images/logo/logo-eflexfuel-inverted.svg",
     scheme: "light", screens: ["welcome", "pump", "history", "about"],
     fonts: "family=Oswald:wght@500;600&family=Public+Sans:wght@400;500;600;700",
@@ -174,7 +174,7 @@ module.exports = {
       .brandbar img { height: 14px; } .signin .brandmark img, .brandmark img { height: 22px; }`,
   },
   afd: {
-    mockup: true, lookOnly: true, title: "Advanced Fuel Dynamics", site: "https://www.advancedfueldynamics.com",
+    lookOnly: true, title: "Advanced Fuel Dynamics", site: "https://www.advancedfueldynamics.com",
     logo: "https://www.advancedfueldynamics.com/cdn/shop/files/logo_1024x1024.png?v=1613534490",
     scheme: "light", screens: ["welcome", "pump", "history", "about"],
     fonts: "family=Lato:wght@400;700;900&family=Roboto:wght@700;800",
@@ -193,7 +193,7 @@ module.exports = {
       .brandbar img { height: 40px; } .signin .brandmark img, .brandmark img { height: 76px; }`,
   },
   m034: {
-    mockup: true, lookOnly: true, title: "034Motorsport", site: "https://www.034motorsport.com",
+    lookOnly: true, title: "034Motorsport", site: "https://www.034motorsport.com",
     logo: "https://www.034motorsport.com/media/fishpig/webp/logo/stores/1/034motorsport_logo_medium.webp",
     scheme: "light", screens: ["welcome", "pump", "history", "about"],
     fonts: "family=Open+Sans:wght@400;600;700",
@@ -209,7 +209,7 @@ module.exports = {
       .brandbar img { height: 30px; } .signin .brandmark img, .brandmark img { height: 46px; }`,
   },
   zzp: {
-    mockup: true, lookOnly: true, title: "ZZPerformance", site: "https://zzperformance.com",
+    lookOnly: true, title: "ZZPerformance", site: "https://zzperformance.com",
     logo: "https://zzperformance.com/cdn/shop/files/zzp-sh-PIRUL.png?v=1676559426&width=400",
     scheme: "light", screens: ["welcome", "pump", "history", "about"],
     fonts: "family=Francois+One&family=Open+Sans:wght@400;600;700",
