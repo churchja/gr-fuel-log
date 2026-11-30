@@ -347,6 +347,8 @@
     functions: {
       invoke: async (name) => {
         if (name !== "read-receipt") return { data: null, error: { message: "Not in the preview" } };
+        const next = window.__preview.nextReceipt; // set by a test to read a particular receipt
+        if (next) { window.__preview.nextReceipt = null; return later({ data: { ok: true, receipt: next }, error: null }); }
         const st = byId(D.profile.settings.primaryE85Id) || STATIONS[1];
         return later({ data: { ok: true, receipt: { station: st.brand.toUpperCase(), fuel: "e85", octane: null, gallons: 4.62, price_per_gallon: 2.39, total: 11.04, date: dateAgo(0) } }, error: null });
       },
@@ -356,7 +358,8 @@
 
   // ---------- the phone's location ----------
   // The preview pretends the phone is in Crystal Lake, so it never asks for the real location.
-  const here = () => ({ coords: { latitude: HOME.lat, longitude: HOME.lon, accuracy: 25 }, timestamp: Date.now() });
+  // A test can stand the phone somewhere else (window.__preview.here = { lat, lon }).
+  const here = () => { const at = (window.__preview && window.__preview.here) || HOME; return { coords: { latitude: at.lat, longitude: at.lon, accuracy: 25 }, timestamp: Date.now() }; };
   try {
     Object.defineProperty(navigator, "geolocation", { configurable: true, value: {
       getCurrentPosition: (ok) => setTimeout(() => ok(here()), 120),

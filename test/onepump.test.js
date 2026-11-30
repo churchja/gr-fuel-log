@@ -77,6 +77,26 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
   console.log("6 history:", h.slice(0, 200), "| gas row:", gasRow, "| expected $" + want + "/mi");
   expect(!/average blend|on target/i.test(h) && /average fill/i.test(h) && gasRow.includes("$" + want + "/mi"), "History should show gallons and each fuel's own cost per mile");
 
+  // 6b The odd mixed fill: a second pump on the Fill screen, removable, saved as E85 + gas
+  await page.evaluate(() => { location.hash = "pump"; }); await page.waitForSelector("h1:has-text('Fill up')");
+  expect(!(await page.locator(".stop-head").count()), "a single pump shouldn't show stop headers");
+  await page.click("[data-act=addStop]"); await page.waitForSelector(".stop[data-i='1']");
+  expect(await page.locator(".stop-head").count() === 2 && !(await page.locator("[data-act=addStop]").count()), "two pumps should show both stops and hide the link");
+  await page.click("[data-act=askRemoveStop][data-i='1']"); await page.click("[data-act=removeStop]"); await page.waitForSelector("[data-act=addStop]");
+  expect(await page.locator(".stop").count() === 1 && !(await page.locator(".stop-head").count()), "removing the second pump should bring back the single-pump form");
+  await page.click("[data-act=addStop]"); await page.waitForSelector(".stop[data-i='1']");
+  const kind2 = await page.locator("[data-act=stopKind][data-i='1'][aria-pressed=true]").innerText();
+  await page.fill("#f-dte", "30");
+  await page.fill("#ga0", "4.2"); await page.fill("#pr0", "2.39"); await page.fill("#ga1", "6.3"); await page.fill("#pr1", "3.89");
+  await page.click("button:has-text('Save fill')"); await page.waitForSelector("h1:has-text('History')");
+  const top = (await page.locator(".card.list .item").first().innerText()).replace(/\s+/g, " ");
+  const mixed = (await data()).fills.find((f) => f.stops.length === 2 && f.dte === 30);
+  console.log("6b mixed fill:", kind2, "| saved", JSON.stringify(mixed && mixed.stops.map((s) => [s.kind, s.gallons])), "| row:", top);
+  expect(/gas/i.test(kind2) && mixed && mixed.target === null && /E85 \+ gas/.test(top) && /4\.20 E85 \+ 6\.30 gas/.test(top), "the mixed fill saved or showed wrong");
+  await page.click(".card.list .item >> nth=0"); await page.waitForSelector("h1:has-text('Edit fill')");
+  expect(await page.locator(".stop").count() === 2 && !(await page.locator("[data-act=addStop]").count()), "editing a mixed one-pump fill should keep the Fill form with both stops");
+  await page.click("[data-act=cancelFill]"); await page.waitForSelector("h1:has-text('History')");
+
   // 7 Editing a fill uses the same form, with Cancel and Delete
   await page.click(".card.list .item >> nth=1"); await page.waitForSelector("h1:has-text('Edit fill')");
   expect(await page.locator("[data-act=cancelFill]").count() === 1 && await page.locator("[data-act=askDeleteFill]").count() === 1 && !(await page.locator("#fillEst").count()), "the edit form is wrong");
@@ -96,6 +116,61 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
   expect(tabs2.join() === "Pump,Log,History,Community,More", "two pumps should bring back Pump and Log");
   await page.evaluate(() => { location.hash = "log"; }); await page.waitForSelector("h1:has-text('Log a fill')");
   expect(await page.locator("[data-act=addStop]").count() === 1 && await page.locator("#f-before").count() === 1, "after switching to two pumps, Log should be the two-pump form");
+
+  // A fresh one-pump owner in their own tab, set up on the usual E85 station (optionally standing somewhere).
+  const fresh = async (at = null) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const p = await ctx.newPage();
+    p.on("pageerror", (e) => errors.push(String(e))); p.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+    await p.route("**/*", (r) => {
+      const u = r.request().url();
+      if (u.startsWith("http://localhost:4173/")) { const f = W + new URL(u).pathname; return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ path: f }) : r.fulfill({ status: 404, body: "" }); }
+      if (/fonts\.(googleapis|gstatic)/.test(u)) return r.continue();
+      // The phone's own reading finds no text here, so the app hands the photo on to the demo's stand-in reader.
+      if (/tesseract/.test(u)) return r.fulfill({ contentType: "application/javascript", body: "window.Tesseract={createWorker:async()=>({recognize:async()=>({data:{text:''}}),terminate:async()=>{}})};" });
+      outside.push(u); return r.abort();
+    });
+    await p.goto("http://localhost:4173/demo/dsx/index.html");
+    if (at) await p.evaluate((a) => { window.__preview.here = a; }, at); // the demo's phone, standing here
+    await p.click("[data-act=previewStart]"); await p.waitForSelector("text=Set up your car");
+    await p.click("[data-k=model][data-v=grc]"); await p.click("[data-k=year][data-v='2024']");
+    await p.click("#c-e85"); await p.fill("#pickQ", "911 Tek"); await p.click('.srow:has-text("911 Tek Dr")'); await p.waitForSelector("text=Set up your car");
+    await p.click("button:has-text('Save and start')"); await p.waitForSelector("h1:has-text('Fill up')");
+    return { ctx, p };
+  };
+
+  // 10 A gas receipt from a Shell replaces the usual E85 station the app filled in, and sets the fuel to gas
+  {
+    const { ctx, p } = await fresh();
+    const before = (await p.locator("#st0").innerText()).replace(/\s+/g, " ");
+    await p.evaluate(() => { window.__preview.nextReceipt = { station: "SHELL", fuel: "gas", octane: 91, gallons: 10.2, price_per_gallon: 3.79, total: 38.66, date: null }; });
+    await p.setInputFiles("#pl0", { name: "receipt.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") });
+    await p.waitForFunction(() => /Read by Claude/.test(document.querySelector(".stop") ? document.querySelector(".stop").innerText : ""), null, { timeout: 15000 });
+    const after = (await p.locator("#st0").innerText()).replace(/\s+/g, " "), fuel = await p.locator("[data-act=stopKind][data-i='0'][aria-pressed=true]").innerText();
+    console.log("10 receipt:", before, "->", after, "| fuel:", fuel, "| gallons", await p.inputValue("#ga0"));
+    expect(/911 Tek Dr/.test(before) && /Shell/i.test(after) && !/911 Tek Dr/.test(after) && /Gas/.test(fuel) && await p.inputValue("#ga0") === "10.2", "a Shell gas receipt should set the station and the fuel");
+    // A station the owner picked stays put, whatever the receipt says
+    await p.click("#st0"); await p.fill("#pickQ", "911 Tek"); await p.click('.srow:has-text("911 Tek Dr")'); await p.waitForSelector("h1:has-text('Fill up')");
+    await p.evaluate(() => { window.__preview.nextReceipt = { station: "SHELL", fuel: "gas", octane: 91, gallons: 9.8, price_per_gallon: 3.79, total: 37.14, date: null }; });
+    await p.setInputFiles("#pl0", { name: "receipt.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") });
+    await p.waitForFunction(() => document.querySelector("#ga0") && document.querySelector("#ga0").value === "9.8", null, { timeout: 15000 });
+    const kept = (await p.locator("#st0").innerText()).replace(/\s+/g, " ");
+    console.log("10b picked station kept:", kept);
+    expect(/911 Tek Dr/.test(kept), "a station the owner picked should stay when a receipt is read");
+    await ctx.close();
+  }
+
+  // 11 Standing at a station: "At Shell · 395 Higgins Rd?" sets it for this fill with one tap
+  {
+    const { ctx, p } = await fresh({ lat: 42.10297, lon: -88.36031 });
+    await p.waitForSelector("text=Use it for this fill", { timeout: 15000 });
+    const banner = (await p.locator("#fillSuggest").innerText()).replace(/\s+/g, " ");
+    await p.click("[data-act=useFillSuggest]"); await p.waitForFunction(() => !document.querySelector("#fillSuggest") || !document.querySelector("#fillSuggest").innerText.trim());
+    const st = (await p.locator("#st0").innerText()).replace(/\s+/g, " ");
+    console.log("11 suggestion:", banner, "| station now:", st);
+    expect(/At Shell · 395 Higgins Rd\?/.test(banner) && /Shell · 395 Higgins Rd/.test(st), "the station suggestion should set this fill's station");
+    await ctx.close();
+  }
 
   console.log("outside:", outside.length ? outside : "none", "| errors:", errors.length ? errors : "none");
   expect(!outside.length && !errors.length, "reached outside or threw errors");

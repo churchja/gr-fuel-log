@@ -30,6 +30,9 @@ Setup asks "Do you mix E85 and gas at the pump?" (`settings.pumps`).
   Fill screen replaces Pump and Log: miles to empty, odometer, one pump stop (E85, or gas or another fuel that day),
   and an estimate of the gallons and cost to expect. Ethanol readings are optional; with both, the app still measures
   the station's E85. History shows each fill's own mpg and cost per mile, worked out once the next fill is in.
+  For the odd day away from the usual station: a receipt photo replaces the station the app filled in (one the owner
+  picked stays), "At Shell · Main St?" offers the station the phone is at (any station on file within 150 m, switching
+  to gas when it has no E85), and "Add a second pump" logs a fill that mixes E85 and gas.
 - **Yes, two pumps**: the pump plan, which works out how much E85 and gas to pump to hit a target blend.
 
 Owners from before the question existed have no setting and keep two pumps.
