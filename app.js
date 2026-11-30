@@ -11,7 +11,7 @@
   const num = C.num;
   const today = () => new Date().toLocaleDateString("en-CA");
   const fmtDate = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
-  const APP_VERSION = 37, APP_DATE = "2026-11-25"; // bump with the ?v= numbers in index.html and sw.js
+  const APP_VERSION = 38, APP_DATE = "2026-11-30"; // bump with the ?v= numbers in index.html and sw.js
   const fmtShort = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
   const money = (x) => x === null || x === undefined ? "—" : "$" + Number(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const miles = (x) => Math.round(x).toLocaleString("en-US");
@@ -935,8 +935,21 @@
         <p class="small muted">About ${left(0)} gallons are still in the tank when the dash shows 0 miles. ${car && car.dte_n ? `Worked out from your last ${car.dte_n} full fills. ` : "A starting estimate until your fills refine it. "}Tunes change this, so it's learned for your car only.</p>`; })()}</section>
       <section class="card"><h2>Accuracy</h2>${acc}</section>
       <section class="card"><h2>How it learns</h2><p class="small">Every fill is a measurement. The app follows each station's E85 through the seasons, spots a blend switch within a fill or two, and tells your sensor's quirks apart from the fuel by comparing with other owners.</p></section>
-      <section class="card"><h2>Reset learning</h2><p class="small muted">${S.profile.learn_since ? `Learning uses your fills from ${fmtDate(S.profile.learn_since)} on. ` : ""}Starts your car's learning over from today, for example after a new tune or a new flex sensor. Station numbers from the community stay.</p>
-        ${S.confirmReset ? `<div class="confirm"><span class="grow">Start your car's learning over from today?</span><button class="btn danger" data-act="resetLearn">Reset</button><button class="btn" data-act="cancelReset">Cancel</button></div>` : `<button class="btn danger" data-act="askReset">Reset my car's learning</button>`}</section>`;
+      <section class="card"><h2>Reset learning</h2><p class="small muted">${S.profile.learn_since ? `Learning uses your fills from ${fmtDate(S.profile.learn_since)} on. ` : ""}Starts your car's learning over from today. Only for a new tune or a new flex sensor.</p>
+        ${S.confirmReset ? resetWarning() : `<button class="btn danger" data-act="askReset">Reset my car's learning</button>`}</section>`;
+  }
+
+  // The reset's "are you sure": says plainly what stops counting and what stays, before anything changes.
+  function resetWarning() {
+    const since = S.profile.learn_since;
+    const n = (S.fills || []).filter((f) => !since || f.date >= since).length;
+    const fills = n === 1 ? "your 1 fill" : `your ${n} fills`;
+    return `<div class="confirm reset-warn" role="alertdialog" aria-labelledby="resetQ">
+      <b id="resetQ">Are you sure? This can't be undone in the app.</b>
+      <p class="small">Your car's learning starts over from today. ${n ? `The app will stop using ${fills} so far to learn` : "The app will forget what it learned about"} your flex sensor, how much fuel is left at each miles-to-empty, and how close its plans land. Until you log a few more fills, plans will be less exact.</p>
+      <p class="small">Nothing is deleted: your fills stay in History and still count toward each station's E85 for everyone.</p>
+      <div class="row"><button class="btn danger" data-act="resetLearn">Yes, start my car's learning over</button><button class="btn" data-act="cancelReset">Cancel</button></div>
+    </div>`;
   }
 
   // ---------- your car ----------
@@ -1647,7 +1660,7 @@
       await sb.from("oil_changes").delete().eq("id", S.oilForm.id); S.oilForm = null; S.svc = null; await reloadFills(); render();
       if (gone) toast("Entry deleted.", "Undo", async () => { const { error } = await sb.from("oil_changes").insert({ ...gone }); if (!error) { await reloadFills(); render(); toast("Entry restored."); } else toast("Couldn't restore the entry."); });
     },
-    askReset: () => { S.confirmReset = true; render(); },
+    askReset: () => { S.confirmReset = true; render(); const w = $(".reset-warn"); if (w) w.scrollIntoView({ block: "center", behavior: "smooth" }); },
     cancelReset: () => { S.confirmReset = false; render(); },
     resetLearn: async () => { await sb.from("profiles").update({ learn_since: today() }).eq("id", S.user.id); S.profile.learn_since = today(); S.confirmReset = false; S.flash = "Your car's learning starts over from today."; refreshLearning(); render(); },
     set: (el) => {

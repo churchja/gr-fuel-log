@@ -62,10 +62,22 @@ export function tankParts(f: Fill, gasEthanol: number, ethanolFree = false) {
   return { x, p, ge, station, stationId };
 }
 
+// After "Reset my car's learning", the fills from before the reset date belong to the car as it was then (an old tune
+// or flex sensor). They keep measuring the stations' E85 for everyone, under their own key with their own sensor
+// offset, while the car's offset, miles-to-empty curve and accuracy start over from the reset date.
+export const priorKey = (id: string) => id + "@before";
+export const personOf = (key: string) => key.split("@")[0];
+
 // One owner's fills, sorted, turned into measurements of station strength.
 export function observations(owner: Owner, fills: Fill[]): Obs[] {
+  const since = owner.learnSince;
+  if (!since) return eraObservations(owner.id, owner, fills);
+  return [...eraObservations(priorKey(owner.id), owner, fills.filter((f) => f.date < since)),
+    ...eraObservations(owner.id, owner, fills.filter((f) => f.date >= since))];
+}
+
+function eraObservations(key: string, owner: Owner, fs: Fill[]): Obs[] {
   const out: Obs[] = [];
-  const fs = fills.filter((f) => !owner.learnSince || f.date >= owner.learnSince);
   fs.forEach((f, i) => {
     const next = fs[i + 1];
     const cb = num(f.sensor_before);
@@ -85,7 +97,7 @@ export function observations(owner: Owner, fills: Fill[]): Obs[] {
     if (!(eraw >= 35 && eraw <= 100)) return;
     const sm = settled ? 1.0 : 2.0, sb = 1.0;
     out.push({
-      owner: owner.id, station: keyFor(stationId, station), name: station.trim() || "E85 station", day: dayOf(f.date), date: f.date,
+      owner: key, station: keyFor(stationId, station), name: station.trim() || "E85 station", day: dayOf(f.date), date: f.date,
       eraw, k: p / x, v: (t * t * sm * sm + r * r * sb * sb) / (x * x) + MODEL_VAR, cb, r, t, x, ge, m,
     });
   });
@@ -143,7 +155,7 @@ export function runFilters(obs: Obs[], bias: Map<string, number>) {
       flags.push("normal");
     }
     (steps.get(o.station) ?? steps.set(o.station, []).get(o.station)!).push({ i, xp, pp, xf: s.x, pf: s.p });
-    s.n++; s.owners.add(o.owner); s.last = o.day;
+    s.n++; s.owners.add(personOf(o.owner)); s.last = o.day;
     s.names.set(o.name, (s.names.get(o.name) ?? 0) + 1);
   });
   // Rauch-Tung-Striebel smoother, per station (a confirmed switch adds variance, so no smoothing across it).
@@ -188,10 +200,11 @@ export function fitBiases(obs: Obs[], fit: Set<string>, start: Map<string, numbe
   return { bias, sd };
 }
 
-// How many other owners' readings back up an owner's sensor offset (0 = can't tell sensor from fuel).
+// How many other owners' readings back up an owner's sensor offset (0 = can't tell sensor from fuel). The owner's own
+// fills from before a reset don't count: they are the same person.
 export function biasBasis(obs: Obs[], owner: string): number {
   const mine = new Set(obs.filter((o) => o.owner === owner).map((o) => o.station));
-  return obs.filter((o) => o.owner !== owner && mine.has(o.station)).length;
+  return obs.filter((o) => personOf(o.owner) !== personOf(owner) && mine.has(o.station)).length;
 }
 
 // Fuel left = a + DTE * m, fitted per car with a prior centered on the original formula (0.95 + DTE / 20).

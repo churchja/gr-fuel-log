@@ -108,6 +108,7 @@ td { padding: 8px 0; border-top: 1px solid var(--line); } td.n, th.n { text-alig
 .bar .tick { position: absolute; top: -3px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: var(--readout-ink); }
 .bar .was { position: absolute; top: -3px; width: 2px; height: 16px; background: var(--readout-dim); }
 .confirm { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px; border-radius: 8px; background: var(--danger-bg); }
+.confirm.reset-warn { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--danger); } .reset-warn p { margin: 0; } .reset-warn .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--surface); border-top: 1px solid var(--line); padding: 0 max(6px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(6px, env(safe-area-inset-left, 0px)); }
 .tabs nav { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .tabs a { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 2px 12px; text-decoration: none; color: var(--muted); font: 600 12px/1 var(--body); border-top: 3px solid transparent; }

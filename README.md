@@ -84,7 +84,11 @@ node test/preview.test.js
 Every Sunday at 23:41 UTC the database runs the `backup` function. If members' data changed since the last
 backup, it emails the admin (`app_config.admin_email`) a file named `gr-fuel-log-backup-YYYY-MM-DD.json.gz`:
 gzipped JSON with one list per table (`users`, `profiles`, `fills`, `oil_changes`, `member_stations`,
-`app_config`, `signup_log`, `alerts`, `devices`). Weeks with no changes send nothing. If a backup fails, the admin
+`app_config`, `signup_log`, `alerts`, `devices`, `partners`, `partner_access`, `e85p_suppressed`,
+`disposable_domains`). Each week the function asks the database for its list of tables (`backup_table_names()`):
+a table it doesn't know yet goes in whole, under its own name, and the email names it, so a new table is never left
+out. The tables it leaves out are rebuilt on their own (learned values, station lists, ZIP and state lists, receipt
+read counts). Weeks with no changes send nothing. If a backup fails, the admin
 gets a warning email instead.
 
 To send one right now, run this in the Supabase SQL editor:
@@ -104,7 +108,9 @@ select net.http_post(
 2. Recreate each account in `users` with the Supabase admin API (`auth.admin.createUser({ email, email_confirm: true })`).
    New accounts get new ids, so map each old `id` to the new one by email.
 3. With that mapping, insert `profiles`, `fills` and `oil_changes` (rewrite `id` and `user_id`), then the
-   `member_stations` rows (rewrite `created_by` and `std_by`), using the service role.
+   `member_stations` rows (rewrite `created_by`, `std_by` and `local_named_by`), `partners`, then `partner_access`
+   (rewrite `user_id`), using the service role. `e85p_suppressed` and `disposable_domains` go back as they are, and
+   so does any table the backup email named as new.
 4. Everything else rebuilds itself: map, DOE and E85prices.com stations reload on their own, and the `learn` function
    recomputes E85 strength, sensor offsets and fuel-left curves after the first fill is saved.
 

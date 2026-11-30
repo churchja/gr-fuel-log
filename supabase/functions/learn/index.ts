@@ -1,6 +1,6 @@
 // Recomputes everything the app has learned. Called by the database after fills or settings change.
 import { adminClient, fromDatabase } from "./common.ts";
-import { biasBasis, fitBiases, fitDte, observations, predictedBlend, runFilters, summarizeTrack, TANK, tankParts, type Fill, type Obs, type Owner } from "./model.ts";
+import { biasBasis, fitBiases, fitDte, observations, predictedBlend, priorKey, runFilters, summarizeTrack, TANK, tankParts, type Fill, type Obs, type Owner } from "./model.ts";
 
 async function all<T>(q: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
   const out: T[] = [];
@@ -34,10 +34,12 @@ Deno.serve(async (req) => {
   for (const [id, fs] of byOwner) obsOf.set(id, observations(owners.get(id)!, fs));
   const byDay = (a: Obs, b: Obs) => a.day - b.day;
 
-  // Community: owners who share and are not flagged.
+  // Community: owners who share and are not flagged. An owner who reset their car's learning is fitted twice: their
+  // fills from before the reset under their own sensor offset (priorKey), and the ones since under the current one.
   const sharers = new Set([...owners.values()].filter((o) => o.share && !o.flagged).map((o) => o.id));
   const shared = [...sharers].flatMap((id) => obsOf.get(id) ?? []).sort(byDay);
-  const fit = fitBiases(shared, sharers, new Map());
+  const fitted = new Set([...sharers].flatMap((id) => (owners.get(id)!.learnSince ? [id, priorKey(id)] : [id])));
+  const fit = fitBiases(shared, fitted, new Map());
   const communityRun = runFilters(shared, fit.bias);
   const community = communityRun.tracks;
   const now = Math.floor(Date.now() / 86400000);
@@ -54,12 +56,13 @@ Deno.serve(async (req) => {
     // Owners who don't share learn privately: community data plus their own fills, their own bias fitted.
     let bias = fit.bias.get(id) ?? 0, biasSd = fit.sd.get(id) ?? 2;
     let pool = shared;
+    let priorBias = fit.bias.get(priorKey(id)) ?? 0;
     if (!sharers.has(id)) {
       pool = [...shared, ...mine].sort(byDay);
-      const f2 = fitBiases(pool, new Set([id]), fit.bias);
-      bias = f2.bias.get(id) ?? 0; biasSd = f2.sd.get(id) ?? 2;
+      const f2 = fitBiases(pool, new Set(owner.learnSince ? [id, priorKey(id)] : [id]), fit.bias);
+      bias = f2.bias.get(id) ?? 0; biasSd = f2.sd.get(id) ?? 2; priorBias = f2.bias.get(priorKey(id)) ?? 0;
     }
-    const biases = new Map(fit.bias); biases.set(id, bias);
+    const biases = new Map(fit.bias); biases.set(id, bias); biases.set(priorKey(id), priorBias);
     const run = sharers.has(id) ? communityRun : runFilters(pool, biases);
 
     // Honest accuracy: each fill predicted with what the model knew just before that fill's reading.
@@ -77,7 +80,7 @@ Deno.serve(async (req) => {
       const s = summarizeTrack(key, t);
       const last = list[list.length - 1];
       myRows.push({ user_id: id, station_key: key, display_name: s.display_name, value: s.value, sd: s.sd, n_mine: list.length, n_total: s.n_fills,
-        last_value: last.eraw - bias * last.k, last_date: last.date, switch_date: s.switch_date, switch_from: s.switch_from, switch_to: s.switch_to,
+        last_value: last.eraw - (last.owner === id ? bias : priorBias) * last.k, last_date: last.date, switch_date: s.switch_date, switch_from: s.switch_from, switch_to: s.switch_to,
         updated_at: new Date().toISOString() });
     }
 

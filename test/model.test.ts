@@ -1,4 +1,4 @@
-import { observations, fitBiases, runFilters, summarizeTrack, fitDte, predictedBlend, biasBasis, TANK, tankParts, gasStopEthanol, type Fill, type Owner } from "../supabase/functions/learn/model.ts";
+import { observations, fitBiases, runFilters, summarizeTrack, fitDte, predictedBlend, biasBasis, priorKey, personOf, TANK, tankParts, gasStopEthanol, type Fill, type Owner } from "../supabase/functions/learn/model.ts";
 
 // Simulate owners filling at stations. trueE(day) is the pump's real E85 strength.
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -63,3 +63,21 @@ console.log("bias basis alice:", biasBasis(obs, "alice"), "| solo dan:", biasBas
   console.log("gas stop ethanol gallons: race 110", race, "| 93", pump, "| 88", e15, "| no grade (owner's E15)", noGrade, "| race with 5% logged", logged, "| ethanol-free owner", free);
   if (race !== 0 || pump !== 50 || e15 !== 60 || noGrade !== 60 || logged !== 5 || free !== 0) throw new Error("FAIL gas stop ethanol");
 }
+
+// "Reset my car's learning" restarts the car's own learning but keeps its earlier fills in the station numbers:
+// they count under their own key (the car as it was), as the same person, with their own sensor offset.
+{
+  const reset = { ...own("alice"), learnSince: iso(day0 + 120) };
+  const ra = observations(reset, A);
+  const before = ra.filter((o) => o.owner === priorKey("alice")).length, since = ra.filter((o) => o.owner === "alice").length;
+  const all = [...ra, ...observations(own("bob"), B), ...observations(own("cara"), C)].sort((a, b) => a.day - b.day);
+  const f3 = fitBiases(all, new Set(["alice", priorKey("alice"), "bob", "cara"]), new Map());
+  const t3 = summarizeTrack("motomart e lloyd", runFilters(all, f3.bias).tracks.get("motomart e lloyd")!);
+  console.log("after a reset: fills kept for the station", before, "| counted for the car", since, "| station fills", t3.n_fills, "of", obs.length,
+    "| owners", t3.n_owners, "| offsets alice", f3.bias.get("alice")!.toFixed(2), "before reset", f3.bias.get(priorKey("alice"))!.toFixed(2),
+    "| basis alice", biasBasis(all, "alice"), "(own earlier fills not counted:", all.filter((o) => personOf(o.owner) !== "alice" && o.station === "motomart e lloyd").length, ")");
+  if (before === 0 || since === 0 || before + since !== observations(own("alice"), A).length) throw new Error("FAIL reset split");
+  if (t3.n_fills !== obs.length || t3.n_owners !== 3) throw new Error("FAIL reset keeps station data");
+  if (biasBasis(all, "alice") !== all.filter((o) => personOf(o.owner) !== "alice" && o.station === "motomart e lloyd").length) throw new Error("FAIL basis counts own fills");
+}
+console.log("model checks passed");
