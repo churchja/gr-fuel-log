@@ -11,7 +11,7 @@
   const num = C.num;
   const today = () => new Date().toLocaleDateString("en-CA");
   const fmtDate = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
-  const APP_VERSION = 45, APP_DATE = "2026-11-30"; // bump with the ?v= numbers in index.html and sw.js
+  const APP_VERSION = 46, APP_DATE = "2026-11-30"; // bump with the ?v= numbers in index.html and sw.js
   const fmtShort = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
   const money = (x) => x === null || x === undefined ? "—" : "$" + Number(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const miles = (x) => Math.round(x).toLocaleString("en-US");
@@ -410,7 +410,7 @@
       const { as, p, dte, sensor } = currentPlan();
       if (p) { f.dte = String(dte); f.sensor_before = String(sensor); f.plan = { e85: p.e85gal, predicted: C.r1(p.predicted), e85Assumed: Math.round(as.value) }; f.stops[0].note = `Plan: ${p.e85gal.toFixed(1)} gal of E85, then fill to full with gas.`;
         f.planGal = { e85: p.e85gal.toFixed(1), gas: "~" + p.gas.toFixed(1) }; }
-      if (S.pump.which === "other") { f.stops[0].station = S.pump.other ? S.pump.other.name : ""; f.stops[0].station_id = S.pump.other ? S.pump.other.id : ""; }
+      if (S.pump.which === "other") { f.stops[0].station = S.pump.other ? S.pump.other.name : ""; f.stops[0].station_id = S.pump.other ? S.pump.other.id : ""; f.stops[0].auto = false; }
     }
     if (onePump()) { f.one = true; f.target = null; f.stops = [blankStop("e85")]; }
     if (inPreview()) { f.odometer = previewOdo(f.dte); f.autoOdo = !!f.odometer; }
@@ -420,7 +420,7 @@
     return { id: fill.id, one: onePump(), showEth: num(fill.sensor_before) !== null || num(fill.sensor_after) !== null,
       date: fill.date, odometer: String(fill.odometer ?? ""), noOdo: num(fill.odometer) === null, dte: fill.dte ?? "", sensor_before: fill.sensor_before ?? "", sensor_after: fill.sensor_after ?? "",
       full: fill.full !== false, notes: fill.notes || "", target: fill.target ?? (onePump() ? null : S.settings.target), plan: fill.plan || null, confirmDelete: false, error: "",
-      stops: (fill.stops || []).map((st) => ({ ...blankStop(st.kind || "e85"), ...st, gallons: st.gallons ?? "", price: st.price ?? "", total: st.total ?? "", ethanol: st.ethanol ?? (st.kind === "gas" ? null : ""), totalManual: st.total !== null && st.total !== undefined, note: "", noteKind: "", hl: {}, image: null })) };
+      stops: (fill.stops || []).map((st) => ({ ...blankStop(st.kind || "e85"), auto: false, ...st, gallons: st.gallons ?? "", price: st.price ?? "", total: st.total ?? "", ethanol: st.ethanol ?? (st.kind === "gas" ? null : ""), totalManual: st.total !== null && st.total !== undefined, note: "", noteKind: "", hl: {}, image: null })) };
   }
   // The most recent fill, so a new fill can show the last odometer reading.
   function lastFill() {
@@ -485,7 +485,7 @@
   function updateFillEst() {
     const el = $("#fillEst"); if (!el || !S.form) return;
     el.innerHTML = fillEstHtml(); el.classList.toggle("idle", !fillEstimate());
-    const g = $("#ga0"), e = fillEstimate(); if (g) g.placeholder = e ? e.gal.toFixed(1) : "";
+    const g = $("#ga0"), e = S.form.stops.length === 1 ? fillEstimate() : null; if (g) g.placeholder = e ? e.gal.toFixed(1) : "";
   }
   function vFill() {
     if (S.view === "pump" && (!S.form || S.form.id || !S.form.one)) S.form = newForm();
@@ -585,7 +585,7 @@
       ${st.offerClaude && claudeOk && st.image ? `<button type="button" class="btn dark" data-act="claudeRead" data-i="${i}" ${st.busy || quota === 0 ? "disabled" : ""}>Read it with Claude <span class="small" style="color:var(--readout-soft)">· ${quota === null ? "" : quota + " left today"}</span></button>` : ""}
     </div>`;
   }
-  function renderStops() { const el = $("#stops"); if (el) el.innerHTML = S.form.stops.map(stopHtml).join(""); updateSummary(); updateFillEst(); }
+  function renderStops() { const el = $("#stops"); if (el) el.innerHTML = S.form.stops.map(stopHtml).join(""); updateSummary(); updateFillEst(); const sg = $("#fillSuggest"); if (sg) sg.innerHTML = fillSuggestHtml(); }
   function formSummary() {
     const t = C.stopTotals({ stops: cleanStops(S.form.stops) }, S.settings);
     if (!t.gallons) return "";
@@ -595,7 +595,7 @@
   function updateSummary() { const el = $("#f-summary"); if (el) el.textContent = formSummary(); }
   // The pump plan's gallons, shown faded in the first stop of that fuel as a reminder.
   function planGalHint(i) {
-    if (S.form && S.form.one) { const e = fillEstimate(); return e ? ` placeholder="${e.gal.toFixed(1)}" aria-description="About ${e.gal.toFixed(1)} gallons to fill"` : ""; }
+    if (S.form && S.form.one) { const e = S.form.stops.length === 1 ? fillEstimate() : null; return e ? ` placeholder="${e.gal.toFixed(1)}" aria-description="About ${e.gal.toFixed(1)} gallons to fill"` : ""; }
     const f = S.form, st = f && f.stops[i], g = f && f.planGal && st ? f.planGal[st.kind] : null;
     if (!g || f.stops.findIndex((x) => x.kind === st.kind) !== i) return "";
     return ` placeholder="${esc(g)}" aria-description="Pump plan: ${esc(g.replace("~", "about "))} gallons"`;
@@ -690,20 +690,26 @@
     const eth = num(r.ethanol ?? r.ethanol_percent);
     if (eth !== null && eth >= 0 && eth <= 100 && st.kind !== "e85") st.ethanol = eth;
     if (r.station) {
-      // The receipt names the station. It fills an empty one, and replaces one the app filled in, unless that's the same
-      // brand and the receipt's station isn't one the app knows (the usual station's receipt, read loosely).
-      const m = matchKnown(r.station), sameBrand = (a, b) => (C.stationKey(a).split(" ")[0] || "-") === (C.stationKey(b).split(" ")[0] || "+");
-      if (!st.station_id) { if (m) { st.station = m.name; st.station_id = m.id; } else st.station = matchStation(r.station); st.auto = false; }
-      else if (st.auto && m && m.id !== st.station_id) { st.station = m.name; st.station_id = m.id; st.auto = false; }
-      else if (st.auto && !m && !sameBrand(st.station, r.station)) { st.station = matchStation(r.station); st.station_id = ""; st.auto = false; }
+      if (!st.station_id) { const m = matchKnown(r.station); if (m) { st.station = m.name; st.station_id = m.id; } else st.station = matchStation(r.station); st.auto = false; }
       st.hl.station = 1; filled.push("station");
-    } else if (st.auto && filled.includes("fuel")) Object.assign(st, defaultStation(st.kind).station ? { ...defaultStation(st.kind), auto: true } : {});
+    }
     const g = num(r.gallons), p = num(r.price ?? r.price_per_gallon), t = num(r.total);
     if (g !== null && g > 0 && g < 40) { st.gallons = String(g); st.hl.gallons = 1; filled.push("gallons"); } else st.hl.gallons = "missing";
     if (p !== null && p > 0 && p <= C.MAX_PRICE) { st.price = String(p); st.hl.price = 1; filled.push("price"); }
     if (t !== null && t > 0 && t < 400) { st.total = String(t); st.totalManual = true; st.hl.total = 1; filled.push("total"); }
     if (i === 0 && !S.form.id && /^\d{4}-\d\d-\d\d$/.test(r.date || "")) S.form.date = r.date;
     const ok = filled.includes("gallons") && (filled.includes("price") || filled.includes("total"));
+    // A station the app filled in (the owner's usual one) gives way to a receipt from somewhere else: only after a read
+    // that worked, only for a different brand (the usual station's own receipt keeps it), and only to a station on file
+    // or a name Claude read. Without a station on the receipt, a new fuel moves it to that fuel's usual station.
+    if (ok && st.auto) {
+      const brand = (x) => C.stationKey(x).split(" ")[0] || "";
+      if (r.station && brand(r.station) && brand(r.station) !== brand(st.station)) {
+        const m = matchKnown(r.station), mb = m && brand(`${m.brand || ""} ${m.name}`) === brand(r.station) ? m : null;
+        if (mb) Object.assign(st, { station: mb.name, station_id: mb.id, auto: false });
+        else if (source === "claude") Object.assign(st, { station: matchStation(r.station), station_id: "", auto: false });
+      } else if (!r.station && filled.includes("fuel") && defaultStation(st.kind).station) Object.assign(st, defaultStation(st.kind), { auto: true });
+    }
     st.note = ok ? `${source === "claude" ? "Read by Claude" : "Read on your phone"}. Check the highlighted numbers before saving.` : source === "claude" ? "Claude couldn't read this receipt clearly. Type the numbers in." : "Your phone couldn't read every number on this receipt.";
     st.noteKind = ok ? "ok" : "err";
     return ok;
@@ -1226,7 +1232,7 @@
     if (s.year && info.car && !info.checked) sb.rpc("report_unchecked_year", { p_model: carModel(), p_year: s.year }).then(() => {}, () => {});
     // Saved: this replaces a "Station set · Undo" note from the form, which would otherwise cover the pump plan.
     if (S.form && !!S.form.one !== (s.pumps === "one")) S.form = null; // a form made for the other way of filling up
-    S.carForm = null; S.setupDone = true; toast("Settings saved."); refreshLearning(4000); go("pump");
+    S.carForm = null; S.setupDone = true; toast("Settings saved."); refreshLearning(4000); go("pump"); maybeSuggest();
   }
 
   // ---------- admin ----------
@@ -1685,24 +1691,25 @@
   // Pump plan: notice when you're standing at a known E85 station that isn't your primary.
   // The station the phone is at, offered for this fill when it isn't the one already on it.
   const fillSuggestHtml = () => { const c = S.fillSuggest, st = S.form && S.form.stops[0];
-    return c && st && String(c.id) !== String(st.station_id) ? `<div class="banner info"><span class="grow">At ${esc(c.name)}?</span><button type="button" class="link" data-act="useFillSuggest">Use it for this fill</button></div>` : ""; };
+    return c && st && Date.now() - c.at < 600000 && String(c.id) !== String(st.station_id) ? `<div class="banner info"><span class="grow">At ${esc(c.name)}?</span><button type="button" class="link" data-act="useFillSuggest">Use it for this fill</button></div>` : ""; };
   const suggestHtml = () => (S.pumpSuggest ? `<div class="banner info"><span>At ${esc(S.pumpSuggest.name)}?</span><button type="button" class="link" data-act="useSuggest">Use it for this plan</button></div>` : "");
   async function maybeSuggest() {
     if (S.geoPerm !== "granted" || (S.suggestAt && Date.now() - S.suggestAt < 120000)) return;
-    S.suggestAt = Date.now();
+    S.suggestAt = Date.now(); S.fillSuggest = null; // a fresh look; an old "At …?" doesn't outlive it
     try { await locate(); } catch { return; }
     if (!(await loadKnown())) return;
     const c = (S.known || [])[0];
     const sellsE85 = c && (c.e85 || (c.fuels || []).some((f) => f.fuel === "E85"));
     if (onePump()) {
-      // A one-pump owner may stop anywhere, E85 or not: a station members use, else any station on file right here.
-      let near = c && c.distance_m !== null && c.distance_m <= 150 ? { id: c.id, name: c.name, e85: !!sellsE85 } : null;
+      // A one-pump owner may stop anywhere, E85 or not: a station members use, else any station on file right here with
+      // a standard name. `e85` is false only when the lists say it has none (then "Use it" picks gas), null when unsure.
+      let near = c && c.distance_m !== null && c.distance_m <= 150 ? { id: c.id, name: c.name, e85: sellsE85 || (c.listed && c.listed.e85) ? true : null } : null;
       if (!near) {
         const { data } = await sb.rpc("stations_at", { p_lat: S.loc.lat, p_lon: S.loc.lon, p_radius_m: 150 });
-        const a = (data || []).filter((x) => x.distance_m !== null && x.distance_m <= 150).sort((x, y) => x.distance_m - y.distance_m)[0];
-        if (a) near = { id: a.id, name: a.name, e85: !!a.e85_listed };
+        const a = (data || []).filter((x) => x.distance_m !== null && x.distance_m <= 150 && x.standardized !== false).sort((x, y) => x.distance_m - y.distance_m)[0];
+        if (a) near = { id: a.id, name: a.name, e85: !!(a.e85_listed || (a.e85prices && a.e85prices.price)) };
       }
-      S.fillSuggest = near;
+      S.fillSuggest = near ? { ...near, at: Date.now() } : null;
       const el = $("#fillSuggest"); if (el && S.view === "pump") el.innerHTML = fillSuggestHtml();
       return;
     }
@@ -1813,7 +1820,7 @@
     allStations: () => { S.allStations = true; render(); },
     // The station it suggested: on the first stop, with gas when that station has no E85.
     useFillSuggest: () => { const c = S.fillSuggest, st = S.form && S.form.stops[0]; if (!c || !st) return;
-      Object.assign(st, { station: c.name, station_id: c.id, auto: false }); if (!c.e85 && st.kind === "e85") st.kind = "gas"; S.fillSuggest = null; render(); },
+      Object.assign(st, { station: c.name, station_id: c.id, auto: false }); if (c.e85 === false && st.kind === "e85") st.kind = "gas"; S.fillSuggest = null; render(); },
     useSuggest: () => { const c = S.pumpSuggest; if (!c) return; S.pump.other = { id: c.id, name: c.name }; S.pump.which = "other"; S.pumpSuggest = null; render(); },
     logPlan: () => { S.form = newForm(true); go("log"); },
     addStop: () => { S.form.stops.push(blankStop(S.form.stops.length ? "gas" : "e85")); if (S.form.one) render(); else renderStops(); },

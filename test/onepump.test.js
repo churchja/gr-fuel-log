@@ -79,14 +79,15 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 
   // 6b The odd mixed fill: a second pump on the Fill screen, removable, saved as E85 + gas
   await page.evaluate(() => { location.hash = "pump"; }); await page.waitForSelector("h1:has-text('Fill up')");
-  expect(!(await page.locator(".stop-head").count()), "a single pump shouldn't show stop headers");
+  await page.fill("#f-dte", "30");
+  expect(!(await page.locator(".stop-head").count()) && /^\d+\.\d$/.test(await page.getAttribute("#ga0", "placeholder") || ""), "a single pump shouldn't show stop headers, and should hint the tank's gallons");
   await page.click("[data-act=addStop]"); await page.waitForSelector(".stop[data-i='1']");
   expect(await page.locator(".stop-head").count() === 2 && !(await page.locator("[data-act=addStop]").count()), "two pumps should show both stops and hide the link");
+  expect(!(await page.getAttribute("#ga0", "placeholder")) && !(await page.getAttribute("#ga1", "placeholder")), "with two pumps, neither stop should show the whole tank's gallons as a hint");
   await page.click("[data-act=askRemoveStop][data-i='1']"); await page.click("[data-act=removeStop]"); await page.waitForSelector("[data-act=addStop]");
   expect(await page.locator(".stop").count() === 1 && !(await page.locator(".stop-head").count()), "removing the second pump should bring back the single-pump form");
   await page.click("[data-act=addStop]"); await page.waitForSelector(".stop[data-i='1']");
   const kind2 = await page.locator("[data-act=stopKind][data-i='1'][aria-pressed=true]").innerText();
-  await page.fill("#f-dte", "30");
   await page.fill("#ga0", "4.2"); await page.fill("#pr0", "2.39"); await page.fill("#ga1", "6.3"); await page.fill("#pr1", "3.89");
   await page.click("button:has-text('Save fill')"); await page.waitForSelector("h1:has-text('History')");
   const top = (await page.locator(".card.list .item").first().innerText()).replace(/\s+/g, " ");
@@ -118,7 +119,7 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
   expect(await page.locator("[data-act=addStop]").count() === 1 && await page.locator("#f-before").count() === 1, "after switching to two pumps, Log should be the two-pump form");
 
   // A fresh one-pump owner in their own tab, set up on the usual E85 station (optionally standing somewhere).
-  const fresh = async (at = null) => {
+  const fresh = async (at = null, usual = "911 Tek") => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const p = await ctx.newPage();
     p.on("pageerror", (e) => errors.push(String(e))); p.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
@@ -127,14 +128,15 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
       if (u.startsWith("http://localhost:4173/")) { const f = W + new URL(u).pathname; return fs.existsSync(f) && fs.statSync(f).isFile() ? r.fulfill({ path: f }) : r.fulfill({ status: 404, body: "" }); }
       if (/fonts\.(googleapis|gstatic)/.test(u)) return r.continue();
       // The phone's own reading finds no text here, so the app hands the photo on to the demo's stand-in reader.
-      if (/tesseract/.test(u)) return r.fulfill({ contentType: "application/javascript", body: "window.Tesseract={createWorker:async()=>({recognize:async()=>({data:{text:''}}),terminate:async()=>{}})};" });
+      if (/tesseract/.test(u)) return r.fulfill({ contentType: "application/javascript", body: "window.Tesseract={createWorker:async()=>({recognize:async()=>({data:{text:'WELCOME\\nTHANK YOU FOR STOPPING'}}),terminate:async()=>{}})};" });
       outside.push(u); return r.abort();
     });
     await p.goto("http://localhost:4173/demo/dsx/index.html");
     if (at) await p.evaluate((a) => { window.__preview.here = a; }, at); // the demo's phone, standing here
     await p.click("[data-act=previewStart]"); await p.waitForSelector("text=Set up your car");
     await p.click("[data-k=model][data-v=grc]"); await p.click("[data-k=year][data-v='2024']");
-    await p.click("#c-e85"); await p.fill("#pickQ", "911 Tek"); await p.click('.srow:has-text("911 Tek Dr")'); await p.waitForSelector("text=Set up your car");
+    const row = usual === "911 Tek" ? "911 Tek Dr" : "800 NW Hwy";
+    await p.click("#c-e85"); await p.fill("#pickQ", usual); await p.click(`.srow:has-text("${row}")`); await p.waitForSelector("text=Set up your car");
     await p.click("button:has-text('Save and start')"); await p.waitForSelector("h1:has-text('Fill up')");
     return { ctx, p };
   };
@@ -148,7 +150,7 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
     await p.waitForFunction(() => /Read by Claude/.test(document.querySelector(".stop") ? document.querySelector(".stop").innerText : ""), null, { timeout: 15000 });
     const after = (await p.locator("#st0").innerText()).replace(/\s+/g, " "), fuel = await p.locator("[data-act=stopKind][data-i='0'][aria-pressed=true]").innerText();
     console.log("10 receipt:", before, "->", after, "| fuel:", fuel, "| gallons", await p.inputValue("#ga0"));
-    expect(/911 Tek Dr/.test(before) && /Shell/i.test(after) && !/911 Tek Dr/.test(after) && /Gas/.test(fuel) && await p.inputValue("#ga0") === "10.2", "a Shell gas receipt should set the station and the fuel");
+    expect(/911 Tek Dr/.test(before) && /Shell/i.test(after) && !/911 Tek Dr|WELCOME/i.test(after) && /Gas/.test(fuel) && await p.inputValue("#ga0") === "10.2", "a Shell gas receipt should set the station and the fuel (and the phone's junk reading shouldn't)");
     // A station the owner picked stays put, whatever the receipt says
     await p.click("#st0"); await p.fill("#pickQ", "911 Tek"); await p.click('.srow:has-text("911 Tek Dr")'); await p.waitForSelector("h1:has-text('Fill up')");
     await p.evaluate(() => { window.__preview.nextReceipt = { station: "SHELL", fuel: "gas", octane: 91, gallons: 9.8, price_per_gallon: 3.79, total: 37.14, date: null }; });
@@ -157,6 +159,27 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
     const kept = (await p.locator("#st0").innerText()).replace(/\s+/g, " ");
     console.log("10b picked station kept:", kept);
     expect(/911 Tek Dr/.test(kept), "a station the owner picked should stay when a receipt is read");
+    await ctx.close();
+  }
+
+  // 12 The usual station's own receipt keeps that station, even when another of the brand is nearer or busier
+  {
+    const { ctx, p } = await fresh(null, "800 NW");
+    await p.evaluate(() => { window.__preview.nextReceipt = { station: "THORNTONS", fuel: "e85", octane: null, gallons: 10.4, price_per_gallon: 2.39, total: 24.86, date: null }; });
+    await p.setInputFiles("#pl0", { name: "receipt.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") });
+    await p.waitForFunction(() => document.querySelector("#ga0") && document.querySelector("#ga0").value === "10.4", null, { timeout: 15000 });
+    const same = (await p.locator("#st0").innerText()).replace(/\s+/g, " ");
+    console.log("12 same-brand receipt:", same);
+    expect(/800 NW Hwy/.test(same), "a receipt from the usual station's brand should keep the usual station");
+    // A fill saved at a station the owner picked, then edited: switching the fuel away and back keeps that station
+    await p.click("#st0"); await p.fill("#pickQ", "911 Tek"); await p.click('.srow:has-text("911 Tek Dr")'); await p.waitForSelector("h1:has-text('Fill up')");
+    await p.fill("#f-dte", "32"); await p.fill("#pr0", "2.39");
+    await p.click("button:has-text('Save fill')"); await p.waitForSelector("h1:has-text('History')");
+    await p.click(".card.list .item >> nth=0"); await p.waitForSelector("h1:has-text('Edit fill')");
+    await p.click("[data-act=stopKind][data-i='0'][data-k=other]"); await p.click("[data-act=stopKind][data-i='0'][data-k=e85]");
+    const kept = (await p.locator("#st0").innerText()).replace(/\s+/g, " ");
+    console.log("12b edit, fuel switched and back:", kept);
+    expect(/911 Tek Dr/.test(kept), "a station picked on a saved fill should survive a fuel switch while editing");
     await ctx.close();
   }
 
