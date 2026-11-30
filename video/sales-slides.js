@@ -61,13 +61,17 @@ async function record(browser, who, shapeName) {
   if (d) await app.locator("[data-act=previewStart]").click();
   else { await app.locator("#email").fill("you@example.com"); await app.locator("text=Send me a code").click(); await app.locator("#code").fill("482913"); await app.locator("button:has-text('Sign in')").click(); }
   await app.locator("[data-k=model][data-v=grc]").click(); await app.locator("[data-k=year][data-v='2024']").click();
+  // A company whose customers' cars adapt on their own (OE flex fuel) gets the one-pump app; the others the pump plan.
+  const one = !!(d && d.slides && d.slides.pumps === "one"), HOME = one ? "h1:has-text('Fill up')" : "h1:has-text('Pump plan')";
+  await app.locator(`[data-k=pumps][data-v=${one ? "one" : "two"}]`).click();
   if (!d) await app.locator("[data-k=pkg][data-v=kit]").click();
   if (d && d.slides && d.slides.tuneLimit) await app.locator(`[data-k=tuneLimit][data-v='${d.slides.tuneLimit}']`).click();
   await app.locator("#c-e85").click(); await app.locator('.srow:has-text("911 Tek Dr")').click();
-  await app.locator("[data-k=pumps][data-v=two]").click(); await app.locator("button:has-text('Save and start')").click(); await app.locator("h1:has-text('Pump plan')").waitFor();
+  await app.locator("button:has-text('Save and start')").click(); await app.locator(HOME).waitFor();
   if (!d) { await frame.evaluate(() => { setTimeout(() => location.reload(), 0); }); await page.waitForTimeout(400); }
-  await app.locator("#sensor").waitFor(); await app.locator(".svc-note").waitFor();
-  await app.locator("#sensor").fill("");
+  if (!one) await app.locator("#sensor").waitFor();
+  await app.locator(".svc-note").waitFor();
+  if (!one) await app.locator("#sensor").fill("");
   await frame.evaluate(() => { document.activeElement && document.activeElement.blur(); window.scrollTo(0, 0); const t = document.querySelector("#toast"); if (t) t.hidden = true; });
   await page.evaluate(() => document.fonts.ready); await frame.evaluate(() => document.fonts.ready);
   await page.waitForLoadState("networkidle");
@@ -103,6 +107,15 @@ async function record(browser, who, shapeName) {
       await caption("gauge"); await go("pump", "h1:has-text('Pump plan')");
       await hold(500); await ring(app.locator("label[for=sensor]")); await snap("gauge", true);
     },
+    fill: async () => {
+      await caption("fill"); await go("pump", "h1:has-text('Fill up')");
+      await app.locator("#f-dte").fill("35"); await frame.evaluate(() => document.activeElement && document.activeElement.blur());
+      await hold(500); await ring(app.locator("#fillEst")); await snap("fill", true);
+    },
+    costs: async () => {
+      await caption("costs"); await go("history", "h1:has-text('History')");
+      await hold(500); await ring(app.locator("#app section.card").first()); await snap("costs", true);
+    },
     learns: async () => {
       await caption("learns"); await go("learned", "h1:has-text('What the app has learned')");
       await hold(500); await ring(app.locator("#app section.dark").first()); await snap("learns", true);
@@ -123,7 +136,7 @@ async function record(browser, who, shapeName) {
       await hold(500); await ring(app.locator(".brandbar img")); await snap("brand", true);
     },
     sale: async () => {
-      await caption("sale"); await go("pump", "h1:has-text('Pump plan')");
+      await caption("sale"); await go("pump", HOME);
       await hold(500); await ring(app.locator("#promo")); await snap("sale", true);
     },
     support: async () => {
@@ -131,7 +144,7 @@ async function record(browser, who, shapeName) {
       await hold(500); await ring(d ? app.locator("#app section.card").first() : app.locator("a.item:has-text('Support request')")); await snap("support", true);
     },
     tuner: async () => {
-      await caption("tuner"); await go("history", "h1:has-text('History')"); await mocks.tuner(frame);
+      await caption("tuner"); await go("history", "h1:has-text('History')"); await mocks.tuner(frame, one);
       await hold(500); await ring(app.locator("#mock-tuner")); await snap("tuner", true); await mocks.clear(frame);
     },
     shop: async () => {
@@ -140,11 +153,15 @@ async function record(browser, who, shapeName) {
       await hold(500); await ring(app.locator("#mock-shop")); await snap("shop", true); await mocks.clear(frame);
     },
     cars: async () => {
-      await caption("cars"); await go("car", "text=Gas grade you mix with"); await mocks.cars(frame, d ? "Your car" : undefined);
+      await caption("cars"); await go("car", "text=Gas grade you"); await mocks.cars(frame, d ? "Your car" : undefined);
       await hold(500); await ring(app.locator('[aria-label="Model"]')); await snap("cars", true);
     },
     share: async () => {
-      await caption("share"); await go("history", "h1:has-text('History')"); await hold(400); await mocks.share(frame, mark && { name: mark.name, logo: mark.logo, plate: mark.plate }); await snap("share");
+      await caption("share"); await go("history", "h1:has-text('History')"); await hold(400);
+      // One pump: the image carries History's own last-5 numbers (no blend to show).
+      const card = one ? await frame.evaluate((name) => ({ title: "My last 5 fills", line: `2024 GR Corolla · ${name}`,
+        tiles: [...document.querySelectorAll("#app .stats .stat")].map((s) => [s.querySelector("b").textContent, s.querySelector("span").textContent]) }), d.partner.name) : null;
+      await mocks.share(frame, mark && { name: mark.name, logo: mark.logo, plate: mark.plate }, card); await snap("share");
     },
     runs: async () => {
       await caption("runs"); await mocks.clear(frame); await go("more", "[data-act=signOut]");

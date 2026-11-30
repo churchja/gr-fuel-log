@@ -11,7 +11,7 @@
   const num = C.num;
   const today = () => new Date().toLocaleDateString("en-CA");
   const fmtDate = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
-  const APP_VERSION = 43, APP_DATE = "2026-11-30"; // bump with the ?v= numbers in index.html and sw.js
+  const APP_VERSION = 44, APP_DATE = "2026-11-30"; // bump with the ?v= numbers in index.html and sw.js
   const fmtShort = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
   const money = (x) => x === null || x === undefined ? "—" : "$" + Number(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const miles = (x) => Math.round(x).toLocaleString("en-US");
@@ -79,6 +79,7 @@
       // On the pump screen only the plan's numbers change, so redraw just those: a full redraw would drop the keyboard
       // and wipe a reading being typed.
       if (S.view === "pump" && !S.picker && $("#readout")) renderReadout();
+      else if (S.view === "pump" && !S.picker && onePump()) updateFillEst();
       else if (["pump", "learned", "community"].includes(S.view)) render();
     }, delay);
   }
@@ -94,7 +95,7 @@
     if (v === "admin" && !isAdmin()) v = "more";
     if (v === "station" && !S.stationId) v = "community";
     S.view = v; S.picker = null;
-    if (v === "log" && !S.form) S.form = newForm();
+    if (v === "log" && (!S.form || (!S.form.id && !!S.form.one !== onePump()))) S.form = newForm();
     if (v === "community" && !S.community) loadCommunity();
     if (v === "about") loadSummary();
     if (v === "admin") loadAdmin();
@@ -118,7 +119,7 @@
     else if (P && S.partnerStatus !== "approved") html = vPartnerPending();
     else if (S.picker) html = vPicker();
     else if (needsSetup()) html = vCar(true);
-    else html = banners() + ({ pump: () => (onePump() ? vFill() : vPump()), log: () => (S.form && S.form.one ? vFill() : vLog()), history: vHistory, community: vCommunity, more: vMore, service: vService, learned: vLearned, car: () => vCar(false), about: vAbout, admin: vAdmin, station: vStation }[S.view])();
+    else html = banners() + ({ pump: () => (onePump() ? vFill() : vPump()), log: () => (onePump() && S.form && S.form.one ? vFill() : vLog()), history: vHistory, community: vCommunity, more: vMore, service: vService, learned: vLearned, car: () => vCar(false), about: vAbout, admin: vAdmin, station: vStation }[S.view])();
     if (P && S.user && approved()) html = brandBar() + html; // the partner's logo on every screen
     document.body.classList.toggle("signin", !S.user || (S.profile && !approved()));
     app.innerHTML = html;
@@ -415,7 +416,7 @@
   function editForm(fill) {
     return { id: fill.id, one: onePump() && (fill.stops || []).length <= 1, showEth: num(fill.sensor_before) !== null || num(fill.sensor_after) !== null,
       date: fill.date, odometer: String(fill.odometer ?? ""), noOdo: num(fill.odometer) === null, dte: fill.dte ?? "", sensor_before: fill.sensor_before ?? "", sensor_after: fill.sensor_after ?? "",
-      full: fill.full !== false, notes: fill.notes || "", target: fill.target ?? S.settings.target, plan: fill.plan || null, confirmDelete: false, error: "",
+      full: fill.full !== false, notes: fill.notes || "", target: fill.target ?? (onePump() && (fill.stops || []).length <= 1 ? null : S.settings.target), plan: fill.plan || null, confirmDelete: false, error: "",
       stops: (fill.stops || []).map((st) => ({ ...blankStop(st.kind || "e85"), ...st, gallons: st.gallons ?? "", price: st.price ?? "", total: st.total ?? "", ethanol: st.ethanol ?? (st.kind === "gas" ? null : ""), totalManual: st.total !== null && st.total !== undefined, note: "", noteKind: "", hl: {}, image: null })) };
   }
   // The most recent fill, so a new fill can show the last odometer reading.
@@ -783,13 +784,15 @@
     // and cost per mile are known once the next fill is in, and a gas fill shows gas's numbers, not the E85 before it.
     const tank = rows.map((r, i) => {
       const n = rows[i + 1];
-      if (!n || !n.miles || !(n.t.gallons > 0) || !(r.t.gallons > 0) || n.f.full === false) return null;
-      return { miles: n.miles, gal: n.t.gallons, cost: (r.t.cost / r.t.gallons) * n.t.gallons, mpg: n.miles / n.t.gallons, cpm: (r.t.cost / r.t.gallons) * n.t.gallons / n.miles };
+      if (!n || !n.miles || !(n.t.gallons > 0) || !(r.t.gallons > 0) || n.f.full === false || r.f.full === false) return null;
+      const cost = r.t.cost > 0 ? (r.t.cost / r.t.gallons) * n.t.gallons : null;
+      return { miles: n.miles, gal: n.t.gallons, cost, mpg: n.miles / n.t.gallons, cpm: cost === null ? null : cost / n.miles };
     });
     // The summaries use the same tanks: the last 5 fills' fuel, and all of it.
     const sum = (rs, tks) => {
-      const m = tks.reduce((a, t) => a + t.miles, 0), g = tks.reduce((a, t) => a + t.gal, 0), c = tks.reduce((a, t) => a + t.cost, 0), gal = rs.reduce((a, r) => a + r.t.gallons, 0);
-      return { count: rs.length, gal, avgGal: rs.length ? gal / rs.length : null, spent: rs.reduce((a, r) => a + r.t.cost, 0), cpm: m ? c / m : null, mpg: g ? m / g : null };
+      const priced = tks.filter((t) => t.cost !== null), m = tks.reduce((a, t) => a + t.miles, 0), g = tks.reduce((a, t) => a + t.gal, 0);
+      const pm = priced.reduce((a, t) => a + t.miles, 0), c = priced.reduce((a, t) => a + t.cost, 0), gal = rs.reduce((a, r) => a + r.t.gallons, 0);
+      return { count: rs.length, gal, avgGal: rs.length ? gal / rs.length : null, spent: rs.reduce((a, r) => a + r.t.cost, 0), cpm: pm ? c / pm : null, mpg: g ? m / g : null };
     };
     const last = sum(rows.slice(-5), tank.slice(-6).filter(Boolean).slice(-5)), all = sum(rows, tank.filter(Boolean));
     const stat = (v, k) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`;
@@ -808,7 +811,7 @@
       <section class="card list">${rows.map((r, i) => [r, tank[i]]).reverse().map(([r, tk]) => { const fu = fuelOf(r); return `<button type="button" class="item" data-act="editFill" data-id="${esc(r.f.id)}">
           <span class="t">${fmtDate(r.f.date)}</span><span class="r"><span class="chip ${fu.cls}">${esc(fu.chip)}</span></span>
           <span class="d num">${num(r.f.odometer) === null ? "Odometer not recorded" : miles(r.f.odometer) + " mi"} · ${r.t.gallons.toFixed(2)} gal${fu.what ? " " + fu.what : ""}${tk ? ` · ${tk.mpg.toFixed(1)} mpg` : ""}</span>
-          <span class="d r num">${money(r.t.cost)}${tk ? " · $" + tk.cpm.toFixed(3) + "/mi" : ""}</span></button>`; }).join("")}</section>`;
+          <span class="d r num">${money(r.t.cost)}${tk && tk.cpm !== null ? " · $" + tk.cpm.toFixed(3) + "/mi" : ""}</span></button>`; }).join("")}</section>`;
   }
 
   // ---------- community ----------
@@ -1212,6 +1215,7 @@
     if (first && P && P.preview) await loadAll(); // the preview's sample log appears once a car is set up
     if (s.year && info.car && !info.checked) sb.rpc("report_unchecked_year", { p_model: carModel(), p_year: s.year }).then(() => {}, () => {});
     // Saved: this replaces a "Station set · Undo" note from the form, which would otherwise cover the pump plan.
+    if (S.form && !!S.form.one !== (s.pumps === "one")) S.form = null; // a form made for the other way of filling up
     S.carForm = null; S.setupDone = true; toast("Settings saved."); refreshLearning(4000); go("pump");
   }
 

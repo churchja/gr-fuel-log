@@ -131,6 +131,8 @@ module.exports = {
     scheme: "light", screens: ["welcome", "pump", "history", "about"],
     fonts: "family=Tomorrow:wght@500;600&family=Source+Code+Pro:wght@400;500;600",
     partner: { ...base("DSX Tuning", "DSX Tuning"), id: "dsx", storageKey: "dsx",
+      // DSX's customers run OE flex fuel, so the welcome and About lines lead with the one-pump app.
+      tagline: "What each fill will take and cost, what E85 really costs per mile, and service reminders for your car. Made for OE flex fuel, with a blend plan for anyone who mixes at the pump.",
       contact: { phone: "314-396-7333", website: "https://dsxtuning.com" },
       promo: { items: [{ name: "DSX flex fuel kits", url: "https://dsxtuning.com", models: ["grc"] }, { name: "Atlas port controllers", url: "https://dsxtuning.com", models: ["grc"] }] } },
     css: `:root { --bg: #fdfdfd; --surface: #ffffff; --sunken: #eef1f6; --ink: #0c1e37; --muted: #48566b; --line: #d8dee8; --accent: #063980; --accent-ink: #ffffff; --accent-text: #223e7c; --highlight: #dbe9fb;
@@ -139,6 +141,16 @@ module.exports = {
       h1, h2, .btn.primary { text-transform: uppercase; letter-spacing: .03em; } body { font-size: 15px; }
       .brandbar { background: #063980; margin: calc(-1 * max(14px, env(safe-area-inset-top, 0px))) -16px 0; padding: 10px 16px; border: 0; } .brandbar span { color: #c7d6ee; }
       .brandbar img { height: 20px; } .signin .brandmark img, .brandmark img { height: 34px; }`,
+    // Matt Koenig (Nov 30, 2026): DSX uses OE integrated flex fuel, so the car adapts and there's no blend to plan.
+    // The deck shows one-pump mode: the fill screen's estimate and each fuel's own cost per mile.
+    slides: { pumps: "one", order: ["open", "problem", "fill", "costs", "service", "brand", "sale", "support", "tuner", "shop", "cars", "share", "runs", "close"],
+      captions: {
+        problem: ["ask", "The question at the pump", "What will this fill cost?", "OE flex fuel adapts on its own, so there's nothing to blend. Owners still want to know what the tank will take, what it costs, and whether E85 pays off."],
+        fill: ["yours", "For your customers", "One screen per fill", "They enter miles to empty. The app shows about how many gallons the tank will take and what that costs, then logs the fill from a receipt photo."],
+        costs: ["yours", "For your customers", "What E85 really costs", "Each fill shows its own mpg and cost per mile, so E85 and gas sit side by side."],
+        service: ["yours", "For your customers", "Service reminders for their car", "The maker's schedule for their car. What's due soon shows on the fill screen."],
+        cars: ["limit", "For DSX Tuning", "Your cars come first", "This demo runs on a GR Corolla. The GM cars and trucks you tune are added before any customer uses it."],
+      } },
   },
   // Integrated Engineering (read Nov 28, 2026). Built at Jason's request for a second approach after their first "not now".
   ie: {

@@ -4,7 +4,7 @@ window.PARTNER = {
   "product": "Flex Fuel",
   "poweredBy": "Powered by Shady Acres LLC",
   "concept": "A concept by Shady Acres LLC, made to show DSX Tuning what the app could do for its customers. Not an official DSX Tuning product.",
-  "tagline": "Exactly how much E85 to pump for your DSX Tuning flex fuel kit and tune, a fill log that learns your station's real E85, and service reminders for your car.",
+  "tagline": "What each fill will take and cost, what E85 really costs per mile, and service reminders for your car. Made for OE flex fuel, with a blend plan for anyone who mixes at the pump.",
   "models": [
     {
       "id": "grc",

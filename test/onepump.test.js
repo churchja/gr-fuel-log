@@ -31,6 +31,12 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
   await page.click("[data-k=model][data-v=grc]"); await page.click("[data-k=year][data-v='2024']");
   await page.click("#c-e85"); await page.click('.srow:has-text("911 Tek Dr")'); await page.waitForSelector("text=Set up your car");
   await page.click("button:has-text('Save and start')"); await page.waitForSelector("h1:has-text('Fill up')");
+  // What the app learns arrives a few seconds after setup; it must not redraw the form under someone typing
+  await page.click("#f-dte"); await page.keyboard.type("3"); await page.waitForTimeout(4600);
+  const kept = await page.evaluate(() => ({ focus: document.activeElement && document.activeElement.id, value: document.querySelector("#f-dte").value }));
+  console.log("1b typing through the learning update:", JSON.stringify(kept));
+  expect(kept.focus === "f-dte" && kept.value === "3", "the Fill screen redrew while miles to empty was being typed");
+  await page.fill("#f-dte", "");
 
   // 2 Four tabs, and a sample log of single-pump fills with no ethanol readings
   const tabs = await page.locator("#tabs nav a span").allInnerTexts();
@@ -88,6 +94,8 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
   const tabs2 = await page.locator("#tabs nav a span").allInnerTexts();
   console.log("9 two pumps:", tabs2.join(" | "));
   expect(tabs2.join() === "Pump,Log,History,Community,More", "two pumps should bring back Pump and Log");
+  await page.evaluate(() => { location.hash = "log"; }); await page.waitForSelector("h1:has-text('Log a fill')");
+  expect(await page.locator("[data-act=addStop]").count() === 1 && await page.locator("#f-before").count() === 1, "after switching to two pumps, Log should be the two-pump form");
 
   console.log("outside:", outside.length ? outside : "none", "| errors:", errors.length ? errors : "none");
   expect(!outside.length && !errors.length, "reached outside or threw errors");
