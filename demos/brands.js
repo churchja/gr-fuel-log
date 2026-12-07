@@ -248,4 +248,22 @@ module.exports = {
       .preview-ribbon { background: #333333 !important; }
       .brandbar img { height: 16px; } .signin .brandmark img, .brandmark img { height: 24px; }`,
   },
+  // Not a company: a sample in the app's own look, for the companies that don't have a demo of their own yet.
+  // "Your Shop", its logo (demo/sample/logo.png, drawn here, not fetched), sale, products and phone number are
+  // placeholders that show where a company's own would go. The support request reaches Jason.
+  sample: {
+    generic: true, title: "Your Shop", site: "https://fuel.shadyacres.my", logo: "logo.png",
+    scheme: "light",
+    fonts: "family=Barlow:wght@400;500;600;700&family=Saira+Condensed:wght@500;600;700",
+    partner: { ...base("Your Shop", "a flex fuel shop"), id: "sample", storageKey: "sample",
+      concept: "A sample by Shady Acres LLC. \"Your Shop\" and its logo, products and phone number stand in for a flex fuel shop's own.",
+      tagline: "Exactly how much E85 to pump for your flex fuel kit and tune, a fill log that learns your station's real E85, and service reminders for your car.",
+      contact: { phone: "555-555-0100", phoneNote: "Your shop's number goes here", support: "jason.a.church@shadyacres.my", website: "https://fuel.shadyacres.my" },
+      promo: { sale: { title: "Your sale", detail: "Your current offer shows here first", url: "https://fuel.shadyacres.my" },
+        items: [{ name: "Your flex fuel kit", url: "https://fuel.shadyacres.my", models: ["grc", "gr86"] }, { name: "Your tunes", url: "https://fuel.shadyacres.my", models: ["grc", "gr86"] }, { name: "Your parts that fit their car", url: "https://fuel.shadyacres.my", models: ["grc", "gr86"] }] } },
+    slides: { captions: { sale: ["limit", "For Your Shop", "Your sale and your parts at every fill", "A slim bar shows your current sale, then products that fit their car. One tap opens your store."] } },
+    css: `:root { --brand: #f0c000; --promo-bg: #14181b; }
+      .preview-ribbon, .preview-ribbon a { color: #1d1700 !important; } .promo .tag { color: #1d1700; }
+      .brandbar img { height: 30px; } .signin .brandmark img, .brandmark img { height: 60px; }`,
+  },
 };

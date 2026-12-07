@@ -164,7 +164,7 @@ body.lp1 .card .done { font-size: calc(100px * var(--c)); color: #ffffff; }
     const k = D.scale || 1;
     B.brandline = `${logo(34 * k, 260)}<small>Flex Fuel</small>`;
     B.open = `${logo(110 * k, 640)}<span class="name">Flex Fuel</span><span class="big">An app for your flex fuel customers</span><span class="sub">Built by a GR Corolla owner who runs E85.</span>`;
-    B.close = `<span class="talk">Try the demo, then let's talk.</span><span class="link">fuel.shadyacres.my/demo/${D.id}</span><div class="who"><b>Jason Church</b><span>Shady Acres LLC</span><span>jason.a.church@shadyacres.my</span></div><span class="fine">A concept by Shady Acres LLC. Not an official ${esc(D.name)} product.</span>`;
+    B.close = `<span class="talk">Try the demo, then let's talk.</span><span class="link">fuel.shadyacres.my/demo/${D.id}</span><div class="who"><b>Jason Church</b><span>Shady Acres LLC</span><span>jason.a.church@shadyacres.my</span></div><span class="fine">${D.generic ? "A sample by Shady Acres LLC. Your name, logo and products go where the placeholders are." : `A concept by Shady Acres LLC. Not an official ${esc(D.name)} product.`}</span>`;
   }
   $("open").innerHTML = B.open; $("close").innerHTML = B.close; $("homeUrl").textContent = B.homeUrl; $("brandline").innerHTML = B.brandline;
   $("app").src = B.page;

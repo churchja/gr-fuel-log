@@ -51,7 +51,7 @@ async function record(browser, who, shapeName) {
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
   const logo = d ? fs.readdirSync(path.join(ROOT, "demo", who)).find((f) => /^logo\./.test(f)) : "";
-  const mark = d ? { id: who, name: d.title, logo, accent: FRAME[who][0], plate: FRAME[who][1] || "", scale: FRAME[who][2] || 1 } : null;
+  const mark = d ? { id: who, name: d.title, logo, accent: FRAME[who][0], plate: FRAME[who][1] || "", scale: FRAME[who][2] || 1, generic: !!d.generic } : null;
   if (d) await page.addInitScript((b) => { if (window === window.top) window.DEMO_BRAND = b; }, mark);
   await page.goto(`${BASE}/video/stage.html?brand=lp1&shape=${shapeName}&kind=sales`);
   const app = page.frameLocator("#app");
@@ -182,7 +182,7 @@ async function record(browser, who, shapeName) {
   const wide = shapeName === "landscape", W = wide ? 13.333 : 7.5, H = wide ? 7.5 : 13.333;
   pres.defineLayout({ name: "SCENE", width: W, height: H }); pres.layout = "SCENE";
   pres.title = `${d ? d.title : "LIMIT+1"} Flex Fuel`; pres.author = "Shady Acres LLC";
-  const WORDS = { open: `${d ? d.title : "LIMIT+1"} Flex Fuel. A concept by Shady Acres LLC.`, close: "Let's talk. Jason Church, Shady Acres LLC." };
+  const WORDS = { open: `${d ? d.title : "LIMIT+1"} Flex Fuel. ${d && d.generic ? "A sample" : "A concept"} by Shady Acres LLC.`, close: "Let's talk. Jason Church, Shady Acres LLC." };
   for (const s of slides) {
     const c = CAP[s.key], words = c ? `${c[1]}: ${c[2]}. ${c[3]}` : WORDS[s.key];
     const slide = pres.addSlide(); slide.background = { color: "000000" };
