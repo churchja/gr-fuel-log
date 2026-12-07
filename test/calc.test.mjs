@@ -44,6 +44,10 @@ const rf3 = C.parseReceiptText(`VP RACING FUELS\n116 OCTANE\nGALLONS 3.000\nPRIC
 t("receipt: 116 octane at $18.50", rf3.octane === 116 && rf3.price === 18.5, rf3);
 const rf4 = C.parseReceiptText(`RACETRAC #123\nPUMP 5 PREMIUM 93\nGALLONS 5.000\nPRICE/GAL $3.599\nTOTAL 18.00`);
 t("receipt: store number #123 isn't an octane", rf4.octane === 93, rf4);
+// Gallons printed after the number, with the price line saying "/GAL": the price isn't read as the gallons (it was before Dec 7, 2026).
+const after = [`SHELL\n12.345 gal\nPRICE/GAL $2.599\nTOTAL 32.08`, `MOTOMART\n12.345 GAL @ $2.599/GAL\nTOTAL $32.08`, `KWIK TRIP\nE85\n12.345 GAL @ 2.599`, `SPEEDWAY\n12.345 GAL\n$2.599/GAL\nTOTAL 32.08`];
+t("receipt: 12.345 gal at $2.599, not 2.599 gal", after.every((x) => { const m = C.parseReceiptText(x); return m.gallons === 12.345 && m.price === 2.599 && m.confident; }), after.map((x) => C.parseReceiptText(x)));
+t("receipt: gallons first still reads", C.parseReceiptText(`GALLONS: 9.870\nPRICE/GAL $3.199\nTOTAL $31.57`).gallons === 9.87 && C.parseReceiptText(`Volume 9.870 gal`).gallons === 9.87 && C.parseReceiptText(`QTY 9.870\n@ $3.199`).price === 3.199);
 t("octane and price limits", C.MAX_OCTANE === 125 && C.MAX_PRICE === 40, [C.MAX_OCTANE, C.MAX_PRICE]);
 // Oil status
 const os = C.oilStatus([{ date: "2026-05-18", odometer: 43580 }], [{ odometer: 46340 }], { oilMiles: 3000, oilMonths: 6 }, "2026-11-06");

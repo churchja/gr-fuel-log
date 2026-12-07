@@ -243,7 +243,8 @@
       for (const re of patterns) for (const l of lines) { const m = l.match(re); if (m) return toNum(m[1]); }
       return null;
     };
-    let gallons = find([/(?:gallons?|gals?|volume|vol|qty|quantity)\b[^0-9]{0,8}(\d{1,2}[.,]\d{2,3})/i, /(\d{1,2}[.,]\d{3})\s*(?:gal|g)\b/i]);
+    // "Gallons 12.345", or "12.345 GAL". Not the GAL in "PRICE/GAL $2.599" or "12.345 GAL @ $2.599", which is the price.
+    let gallons = find([/(?<![\/\w])(?:gallons?|gals?|volume|vol|qty|quantity)\b[^0-9@$\/]{0,8}(\d{1,2}[.,]\d{2,3})/i, /(\d{1,2}[.,]\d{3})\s*(?:gal|g)\b/i]);
     let price = find([/(?:price|ppg|per\s*gal(?:lon)?|\$\s*\/\s*g(?:al)?|unit)\b[^0-9]{0,8}(\d{1,2}[.,]\d{2,3})/i, /@\s*\$?\s*(\d{1,2}[.,]\d{3})/, /(\d{1,2}[.,]\d{3})\s*\/\s*g/i]);
     let total = find([/(?:total|fuel\s*sale|sale|amount|amt|purchase)\b[^0-9]{0,10}(\d{1,3}[.,]\d{2})\b/i]);
     if (gallons !== null && (gallons <= 0 || gallons > 30)) gallons = null;
