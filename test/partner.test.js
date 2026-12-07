@@ -29,6 +29,7 @@ const W = path.resolve(__dirname, "..");
   log("1 welcome:", welcome.slice(0, 420));
   expect(await page.locator(".brandmark img[alt='LIMIT+1']").count() === 1 && /Flex Fuel/.test(welcome) && /Powered by Shady Acres LLC/.test(welcome), "welcome screen should show the LIMIT+1 logo, Flex Fuel and Powered by Shady Acres LLC");
   expect(/A concept by Shady Acres LLC/.test(await page.locator("p.fine").innerText()) && !/GR FUEL LOG/.test(welcome), "welcome should carry the concept note and no GR Fuel Log wordmark");
+  expect(await page.locator("a.watch").count() === 0, "LIMIT+1's welcome shouldn't link GR Fuel Log's video");
   expect(await page.title() === "LIMIT+1 Flex Fuel" && await page.getAttribute("meta[name=robots]", "content") === "noindex, nofollow", "title or noindex wrong");
   await shot("welcome");
   // Sign in: the account waits for approval, and the app stays locked
@@ -99,8 +100,8 @@ const W = path.resolve(__dirname, "..");
   log("7 about:", about.slice(0, 700));
   log("7a support email:", support.replace(/\n/g, " / "));
   expect(await page.getAttribute("a.item:has-text('Call 815-345-3035')", "href") === "tel:+18153453035" && /Contact form/.test(about) && /limitplus1\.com/.test(about) && /4500 Northwest Hwy, Suite 800, Crystal Lake, IL 60014/.test(about), "contact details missing");
-  expect(/^mailto:support@limitplus1\.com\?subject=LIMIT\+1 Flex Fuel: support request&body=App: LIMIT\+1 Flex Fuel, version 48\nCar: 2024 GR86 \/ BRZ \(automatic\)\nPackage: Power Package 2\nTune limit: E50 \(not sure\), target E40/.test(support), "support email wrong");
-  expect(/Version 48/.test(about) && /Powered by Shady Acres LLC\./.test(about) && /A concept by Shady Acres LLC/.test(about), "version, Powered by or concept note missing");
+  expect(/^mailto:support@limitplus1\.com\?subject=LIMIT\+1 Flex Fuel: support request&body=App: LIMIT\+1 Flex Fuel, version 49\nCar: 2024 GR86 \/ BRZ \(automatic\)\nPackage: Power Package 2\nTune limit: E50 \(not sure\), target E40/.test(support), "support email wrong");
+  expect(/Version 49/.test(about) && /Powered by Shady Acres LLC\./.test(about) && /A concept by Shady Acres LLC/.test(about), "version, Powered by or concept note missing");
   await shot("about");
   // More names the About page for LIMIT+1
   await page.evaluate(() => { location.hash = "more"; }); await page.waitForSelector("text=Signed in as");

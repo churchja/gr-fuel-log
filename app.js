@@ -11,13 +11,14 @@
   const num = C.num;
   const today = () => new Date().toLocaleDateString("en-CA");
   const fmtDate = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
-  const APP_VERSION = 48, APP_DATE = "2026-12-07"; // bump with the ?v= numbers in index.html and sw.js
+  const APP_VERSION = 49, APP_DATE = "2026-12-07"; // bump with the ?v= numbers in index.html and sw.js
   const fmtShort = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
   const money = (x) => x === null || x === undefined ? "—" : "$" + Number(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const miles = (x) => Math.round(x).toLocaleString("en-US");
   const SK = P ? P.storageKey + "-" : ""; // a partner version keeps its own notes on the phone
   // The how-to video, linked from More. A partner version names its own in partner.js (howTo), or shows none.
   const HOWTO = P ? P.howTo || "" : "https://www.youtube.com/shorts/vaG4zbeeRMM";
+  const WATCH = "https://www.youtube.com/watch?v=A4hTJjQ2quU"; // the same how-to in landscape, on GR Fuel Log's front page
   const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
   const deviceId = (() => { let id = store.get("device-id"); if (!id) { id = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); store.set("device-id", id); } return id; })();
   const ICONS = {
@@ -29,6 +30,7 @@
     camera: "M3 8a2 2 0 0 1 2-2h2l2-2h6l2 2h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8",
     chevron: "M9 6l6 6-6 6",
     pin: "M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 1 1 13 0c0 5.4-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5",
+    play: "M7 4.5v15l12.5-7.5z",
   };
   const icon = (name, size = 22) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name]}"></path></svg>`;
 
@@ -209,7 +211,8 @@
     if (P) return `<div class="stack">${markHtml()}<p class="powered">${esc(P.poweredBy)}</p><p class="soft" style="font-size:17px;color:var(--readout-soft)">${esc(P.tagline)}</p></div>
       ${form}<p style="color:var(--readout-soft);font-size:14px">No password: you sign in with a code we email you. During the preview, each new account is approved by hand.${CFG.turnstileSiteKey ? " A quick bot check runs first." : ""}</p>
       <p class="fine">${esc(P.concept)} ${DISCLAIMER}</p>`;
-    return `<div class="stack"><span class="wordmark">GR FUEL LOG</span><p class="soft" style="font-size:17px;color:var(--readout-soft)">Blend math at the pump, a log that learns your E85, and real numbers from other GR Corolla owners.</p></div>
+    return `<div class="stack"><span class="wordmark">GR FUEL LOG</span><p class="soft" style="font-size:17px;color:var(--readout-soft)">Blend math at the pump, a log that learns your E85, and real numbers from other GR Corolla owners.</p>
+      <a class="watch" href="${WATCH}" target="_blank" rel="noopener">${icon("play", 18)}Watch how it works<span>90-second video</span></a></div>
       ${form}<p style="color:var(--readout-soft);font-size:14px">No password. New here? Signing in creates your account.${CFG.turnstileSiteKey ? " A quick bot check runs first." : ""}</p>
       <p class="fine">${DISCLAIMER}</p>`;
   }
