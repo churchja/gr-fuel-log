@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GR Fuel Log Next</title>
+<meta name="description" content="E85 blend math at the pump, a fill log that learns your E85, and community numbers from GR Corolla owners.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#12171b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="../icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Saira+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="app.css?v=n1">
+</head>
+<body>
+<main id="app" aria-live="polite"><p class="muted">Loading…</p></main>
+<div class="tabs" id="tabs" hidden></div>
+<noscript>GR Fuel Log needs JavaScript turned on.</noscript>
+<script>if (location.protocol === "http:" && !/^(localhost|127\.)|\.test$/.test(location.hostname)) location.replace("https://" + location.host + location.pathname + location.search + location.hash);</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
+<script src="../config.js?v=49"></script>
+<script src="calc.js?v=n1"></script>
+<script src="service.js?v=n1"></script>
+<script src="app.js?v=n1"></script>
+</body>
+</html>
