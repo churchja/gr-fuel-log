@@ -2,8 +2,8 @@
 // website (logo, colors, fonts) on Nov 25, 2026. demos/shots.js renders the real app with it, on sample data.
 // These are mock-ups for approval: no company here has agreed to anything, and nothing is published.
 const base = (name, short) => ({
-  name: `${name} Flex Fuel`, product: "Flex Fuel", poweredBy: "Powered by Shady Acres LLC",
-  concept: `A concept by Shady Acres LLC, made to show ${short} what the app could do for its customers. Not an official ${short} product.`,
+  name: `${name} Flex Fuel`, product: "Flex Fuel", poweredBy: "Powered by Shady Acres Ventures LLC",
+  concept: `A concept by Shady Acres Ventures LLC, made to show ${short} what the app could do for its customers. Not an official ${short} product.`,
   tagline: `Exactly how much E85 to pump for your ${short} flex fuel kit and tune, a fill log that learns your station's real E85, and service reminders for your car.`,
   models: [{ id: "grc", name: "GR Corolla" }, { id: "gr86", name: "GR86 / BRZ" }],
 });
@@ -281,7 +281,7 @@ module.exports = {
     scheme: "light",
     fonts: "family=Barlow:wght@400;500;600;700&family=Saira+Condensed:wght@500;600;700",
     partner: { ...base("Your Shop", "a flex fuel shop"), id: "sample", storageKey: "sample",
-      concept: "A sample by Shady Acres LLC. \"Your Shop\" and its logo, products and phone number stand in for a flex fuel shop's own.",
+      concept: "A sample by Shady Acres Ventures LLC. \"Your Shop\" and its logo, products and phone number stand in for a flex fuel shop's own.",
       tagline: "Exactly how much E85 to pump for your flex fuel kit and tune, a fill log that learns your station's real E85, and service reminders for your car.",
       contact: { phone: "555-555-0100", phoneNote: "Your shop's number goes here", support: "jason.a.church@shadyacres.my", website: "https://fuel.shadyacres.my" },
       promo: { sale: { title: "Your sale", detail: "Your current offer shows here first", url: "https://fuel.shadyacres.my" },

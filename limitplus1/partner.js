@@ -4,8 +4,8 @@ window.PARTNER = {
   id: "limitplus1",                 // matches public.partners.id: every account waits for the admin's approval
   name: "LIMIT+1 Flex Fuel",
   product: "Flex Fuel",            // shown beside the logo
-  poweredBy: "Powered by Shady Acres LLC",
-  concept: "A concept by Shady Acres LLC, made to show LIMIT+1 what the app could do for its customers. Not an official LIMIT+1 product.",
+  poweredBy: "Powered by Shady Acres Ventures LLC",
+  concept: "A concept by Shady Acres Ventures LLC, made to show LIMIT+1 what the app could do for its customers. Not an official LIMIT+1 product.",
   tagline: "Exactly how much E85 to pump for your LIMIT+1 flex fuel kit and tune, a fill log that learns your station's real E85, and service reminders for your car.",
   logo: { light: "logo-black.png", dark: "logo-white.png", alt: "LIMIT+1" },
   storageKey: "lp1",                // its own sign-in on the phone, separate from GR Fuel Log's

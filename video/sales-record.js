@@ -23,7 +23,7 @@ const CAP = {
   shop: [...REQUEST, "Parts links on reminders", "Oil change due? The reminder links to the parts in your store."],
   cars: [...REQUEST, "More cars", "GR Supra next, then any car you sell a flex fuel kit for."],
   share: [...REQUEST, "Share my month", "An image of their month with your logo, ready to post and tag you."],
-  runs: [...LIMIT, "Nothing for you to build or run", "No app store. iPhone and Android. Each customer is approved before it opens. Shady Acres LLC keeps it running and up to date."],
+  runs: [...LIMIT, "Nothing for you to build or run", "No app store. iPhone and Android. Each customer is approved before it opens. Shady Acres Ventures LLC keeps it running and up to date."],
 };
 const ORDER = Object.keys(CAP);
 

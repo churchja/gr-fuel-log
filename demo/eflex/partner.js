@@ -2,8 +2,8 @@
 window.PARTNER = {
   "name": "eFlexFuel Flex Fuel",
   "product": "Flex Fuel",
-  "poweredBy": "Powered by Shady Acres LLC",
-  "concept": "A concept by Shady Acres LLC, made to show eFlexFuel what the app could do for its customers. Not an official eFlexFuel product.",
+  "poweredBy": "Powered by Shady Acres Ventures LLC",
+  "concept": "A concept by Shady Acres Ventures LLC, made to show eFlexFuel what the app could do for its customers. Not an official eFlexFuel product.",
   "tagline": "What each fill will take and cost, each station's real E85, what E85 really costs per mile, and service reminders for your car. Made for kits that run any blend, with a blend plan for anyone who mixes at the pump.",
   "models": [
     {

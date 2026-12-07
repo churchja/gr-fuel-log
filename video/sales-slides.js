@@ -35,7 +35,7 @@ const captions = (d, one) => {
       : d.lookOnly ? [...LIMIT, "Your cars come first", "This demo runs on a GR Corolla. The cars your kits fit are added before any customer uses it."]
       : [...REQUEST, "More cars", "It works today for the GR Corolla and GR86/BRZ. Any car you sell a flex fuel kit for can be added."],
     share: [...REQUEST, "Share my month", "An image of their month with your logo, ready to post and tag you."],
-    runs: [...LIMIT, "Nothing for you to build or run", "No app store. iPhone and Android. Each customer is approved before it opens. Shady Acres LLC keeps it running and up to date."],
+    runs: [...LIMIT, "Nothing for you to build or run", "No app store. iPhone and Android. Each customer is approved before it opens. Shady Acres Ventures LLC keeps it running and up to date."],
   };
 };
 // The scenes in order. A demo company can set its own order and wording in demos/brands.js (`slides`), for example
@@ -215,8 +215,8 @@ async function record(browser, who, shapeName) {
   const pres = new pptxgen();
   const wide = shapeName === "landscape", W = wide ? 13.333 : 7.5, H = wide ? 7.5 : 13.333;
   pres.defineLayout({ name: "SCENE", width: W, height: H }); pres.layout = "SCENE";
-  pres.title = `${d ? d.title : "LIMIT+1"} Flex Fuel`; pres.author = "Shady Acres LLC";
-  const WORDS = { open: `${d ? d.title : "LIMIT+1"} Flex Fuel. ${d && d.generic ? "A sample" : "A concept"} by Shady Acres LLC.`, close: "Let's talk. Jason Church, Shady Acres LLC." };
+  pres.title = `${d ? d.title : "LIMIT+1"} Flex Fuel`; pres.author = "Shady Acres Ventures LLC";
+  const WORDS = { open: `${d ? d.title : "LIMIT+1"} Flex Fuel. ${d && d.generic ? "A sample" : "A concept"} by Shady Acres Ventures LLC.`, close: "Let's talk. Jason Church, Shady Acres Ventures LLC." };
   for (const s of slides) {
     const c = CAP[s.key], words = c ? `${c[1]}: ${c[2]}. ${c[3]}` : WORDS[s.key];
     const slide = pres.addSlide(); slide.background = { color: "000000" };

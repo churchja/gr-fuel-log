@@ -31,7 +31,7 @@ const W = path.resolve(__dirname, "..");
   const logo = await page.locator(".brandmark img").evaluate((i) => i.complete && i.naturalWidth > 0);
   log("1 welcome:", ribbon, "|", welcome.slice(0, 520));
   expect(/Preview · sample data, nothing is saved · Start over/.test(ribbon) && logo, "ribbon or logo missing");
-  expect(!(await page.locator("#email, #code, #bot-check").count()) && /No sign-in/.test(welcome) && /Powered by Shady Acres LLC/.test(welcome) && /A concept by Shady Acres LLC/.test(welcome), "the preview welcome is wrong");
+  expect(!(await page.locator("#email, #code, #bot-check").count()) && /No sign-in/.test(welcome) && /Powered by Shady Acres Ventures LLC/.test(welcome) && /A concept by Shady Acres Ventures LLC/.test(welcome), "the preview welcome is wrong");
   expect(await page.title() === "LIMIT+1 Flex Fuel · Preview" && await page.getAttribute("meta[name=robots]", "content") === "noindex, nofollow", "title or noindex wrong");
   await shot("welcome");
 

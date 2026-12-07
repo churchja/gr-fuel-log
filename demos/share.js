@@ -69,13 +69,13 @@ footer { color: var(--dim); font-size: 13px; border-top: 1px solid var(--line); 
   <header>
     <div class="plate">${logoTag}</div>
     <h1>${b.generic ? "A flex fuel app in your shop's name: the slides" : `${esc(b.title)} Flex Fuel: the slides`}</h1>
-    <p>${b.generic ? `A two-minute look at an app for a flex fuel shop's customers, from Jason Church, Shady Acres LLC. "Your Shop" and its logo and products are placeholders that show where yours would go.` : `A two-minute look at a concept app for ${esc(possessive(b.title))} flex fuel customers, from Jason Church, Shady Acres LLC.`} Click through at your own pace. You can also try the app itself on a phone, with no sign-in: <a href="https://fuel.shadyacres.my/demo/${id}/">fuel.shadyacres.my/demo/${id}</a>.</p>
+    <p>${b.generic ? `A two-minute look at an app for a flex fuel shop's customers, from Jason Church, Shady Acres Ventures LLC. "Your Shop" and its logo and products are placeholders that show where yours would go.` : `A two-minute look at a concept app for ${esc(possessive(b.title))} flex fuel customers, from Jason Church, Shady Acres Ventures LLC.`} Click through at your own pace. You can also try the app itself on a phone, with no sign-in: <a href="https://fuel.shadyacres.my/demo/${id}/">fuel.shadyacres.my/demo/${id}</a>.</p>
   </header>
   <section class="files">
     <a class="file" href="${esc(files.pdf)}" download><b>Slides as a PDF</b><span>${slides} pages · ${mb(path.join(files.dir, files.pdf))} · opens anywhere, easy to forward</span><span class="go">Download PDF</span></a>
     <a class="file" href="${esc(files.ppsx)}" download><b>Slides as a PowerPoint show</b><span>${slides} slides · ${mb(path.join(files.dir, files.ppsx))} · opens straight into the presentation</span><span class="go">Download slide show</span></a>
   </section>
-  <footer>${b.generic ? "A sample by Shady Acres LLC, made to show flex fuel shops what the app could do for their customers." : `A concept by Shady Acres LLC, made to show ${esc(b.title)} what the app could do for its customers. Not an official ${esc(b.title)} product.`} Screens show sample data. Questions: <a href="mailto:jason.a.church@shadyacres.my">jason.a.church@shadyacres.my</a></footer>
+  <footer>${b.generic ? "A sample by Shady Acres Ventures LLC, made to show flex fuel shops what the app could do for their customers." : `A concept by Shady Acres Ventures LLC, made to show ${esc(b.title)} what the app could do for its customers. Not an official ${esc(b.title)} product.`} Screens show sample data. Questions: <a href="mailto:jason.a.church@shadyacres.my">jason.a.church@shadyacres.my</a></footer>
 </main>
 </body>
 </html>

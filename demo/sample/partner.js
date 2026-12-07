@@ -2,8 +2,8 @@
 window.PARTNER = {
   "name": "Your Shop Flex Fuel",
   "product": "Flex Fuel",
-  "poweredBy": "Powered by Shady Acres LLC",
-  "concept": "A sample by Shady Acres LLC. \"Your Shop\" and its logo, products and phone number stand in for a flex fuel shop's own.",
+  "poweredBy": "Powered by Shady Acres Ventures LLC",
+  "concept": "A sample by Shady Acres Ventures LLC. \"Your Shop\" and its logo, products and phone number stand in for a flex fuel shop's own.",
   "tagline": "Exactly how much E85 to pump for your flex fuel kit and tune, a fill log that learns your station's real E85, and service reminders for your car.",
   "models": [
     {

@@ -1,7 +1,7 @@
 {
   "name": "LIMIT+1 Flex Fuel",
   "short_name": "LIMIT+1 Fuel",
-  "description": "E85 blend math at the pump, a fill log that learns your E85, and service reminders. A concept by Shady Acres LLC.",
+  "description": "E85 blend math at the pump, a fill log that learns your E85, and service reminders. A concept by Shady Acres Ventures LLC.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

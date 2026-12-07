@@ -2,8 +2,8 @@
 window.PARTNER = {
   "name": "Graveyard Performance Flex Fuel",
   "product": "Flex Fuel",
-  "poweredBy": "Powered by Shady Acres LLC",
-  "concept": "A concept by Shady Acres LLC, made to show Graveyard Performance what the app could do for its customers. Not an official Graveyard Performance product.",
+  "poweredBy": "Powered by Shady Acres Ventures LLC",
+  "concept": "A concept by Shady Acres Ventures LLC, made to show Graveyard Performance what the app could do for its customers. Not an official Graveyard Performance product.",
   "tagline": "Exactly how much E85 to pump for your Graveyard Performance flex fuel kit and tune, a fill log that learns your station's real E85, and service reminders for your car.",
   "models": [
     {
