@@ -176,18 +176,23 @@ module.exports = {
     scheme: "light", screens: ["welcome", "pump", "history", "about"],
     fonts: "family=Oswald:wght@500;600&family=Public+Sans:wght@400;500;600;700",
     partner: { ...base("eFlexFuel", "eFlexFuel"), id: "eflex", storageKey: "eflex",
+      // eFlexPro runs any blend on its own, so the welcome and About lines lead with the one-pump app.
+      tagline: "What each fill will take and cost, each station's real E85, what E85 really costs per mile, and service reminders for your car. Made for kits that run any blend, with a blend plan for anyone who mixes at the pump.",
       contact: { phone: "833-539-3835", website: "https://eflexfuel.com" },
       promo: { items: [{ name: "eFlexPro E85 conversion kit", url: "https://eflexfuel.com", models: ["grc"] }, { name: "eFlexPlus", url: "https://eflexfuel.com", models: ["grc"] }] } },
     // Pekka Salo (CTO, StepOne Tech) replied Nov 30: eFlexPro already adjusts the engine for any blend, and eFlexGauge shows
-    // the ethanol content. So this deck skips the tune-limit pitch and shows what the app adds next to their kit.
+    // the ethanol content. So the demo opens on the one-pump app (Dec 7), and the deck skips the tune-limit pitch and
+    // shows what the app adds next to their kit, with the blend plan as the other way. (No "learns" slide: the
+    // one-pump sample log has no gauge readings, so its Learned page has no station measured yet.)
     slides: {
+      pumps: "one",
       tuneLimit: 85, // the kit runs any blend, so no red line at E50
-      order: ["open", "problem", "gallons", "gauge", "learns", "cost", "service", "brand", "sale", "support", "cars", "runs", "close"],
+      order: ["open", "problem", "fill", "gauge", "costs", "other", "service", "brand", "sale", "support", "cars", "runs", "close"],
       captions: {
-        problem: ["ask", "The question at the pump", "Which fuel, and how much?", "eFlexPro runs well on any blend. Your customers still decide what to buy at every fill, and pump E85 changes with the station and the season."],
-        gallons: ["yours", "For your customers", "The exact gallons for the blend they want", "They pick a blend: E85 for the lowest price, or less in winter. The app says how many gallons of each fuel lands on it."],
-        gauge: ["yours", "For your customers", "Made to sit next to eFlexGauge", "The gauge shows what is in the tank now. They enter that reading, and the app plans the next fill and keeps the history."],
-        cost: ["yours", "For your customers", "What E85 really saves", "Every fill is logged from a receipt photo, so they see their real cost per mile on each blend."],
+        problem: ["ask", "The question at the pump", "What will this fill take and cost?", "eFlexPro runs well on any blend, so there's nothing to work out. Your customers still want to know what the tank will take, what it costs, and how strong each station's E85 really is."],
+        fill: ["yours", "For your customers", "One screen per fill", "They enter miles to empty. The app shows about how many gallons the tank will take and what that costs, then logs the fill from a receipt photo."],
+        gauge: ["yours", "For your customers", "Made to sit next to eFlexGauge", "They can add the eFlexGauge reading from before and after a fill. With both, the app measures that station's real E85."],
+        costs: ["yours", "For your customers", "What E85 really costs", "Each fill shows its own mpg and cost per mile, so E85 and gas sit side by side."],
       },
     },
     css: `:root { --bg: #f4f4f4; --surface: #ffffff; --sunken: #ececec; --ink: #111111; --muted: #5c5c5c; --line: #dcdcdc; --accent: #e04a00; --accent-ink: #ffffff; --accent-text: #c23f00; --highlight: #ffe6d9;

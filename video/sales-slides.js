@@ -12,14 +12,18 @@ const FRAME = require("../demos/frames");
 
 const SHAPES = { vertical: { width: 1080, height: 1920 }, landscape: { width: 1920, height: 1080 } };
 const YOURS = ["yours", "For your customers"], REQUEST = ["request", "On request"];
-// The captions. `d` is a demo company (null for LIMIT+1); a look-only demo's cars aren't in the app yet.
-const captions = (d) => {
+// The captions. `d` is a demo company (null for LIMIT+1); a look-only demo's cars aren't in the app yet. `one`: the deck
+// shows the one-pump app (cars that adapt on their own), with the pump plan as the other way; otherwise the reverse.
+const captions = (d, one) => {
   const name = d ? d.title : "LIMIT+1", LIMIT = ["limit", `For ${name}`];
   return {
     problem: ["ask", "The problem", "How much E85 do I pump?", "Every flex fuel customer asks it at every fill. Pump E85 changes with the season and the station, and their tune has a limit."],
     gallons: [...YOURS, "The exact gallons, every fill", "They enter miles to empty and the flex sensor reading. The plan never lands within 2 points of their tune's ethanol limit."],
     learns: [...YOURS, "It learns each station's real E85", "Every logged fill is a measurement. It spots the switch to winter blend and corrects the next plan."],
-    service: [...YOURS, "Service reminders for their car", d && d.lookOnly ? "The maker's schedule for their car. What's due soon shows on the pump screen." : "Toyota's schedule by model, year and transmission. What's due soon shows on the pump screen."],
+    service: [...YOURS, "Service reminders for their car", `${d && d.lookOnly ? "The maker's schedule for their car." : "Toyota's schedule by model, year and transmission."} What's due soon shows on the ${one ? "fill" : "pump"} screen.`],
+    // The other way of filling up, so the deck shows both kinds of flex fuel driver.
+    other: one ? [...YOURS, "Or a blend they choose", "Owners who mix E85 and gas pick two pumps at setup. The app works out exactly how much of each to pump for the blend they want."]
+      : [...YOURS, "Or just one pump", "Owners who just run E85 pick one pump at setup. One Fill screen shows about how many gallons the tank will take and what it costs, and History shows each tank's mpg and cost per mile."],
     brand: [...LIMIT, "Your brand in their pocket", "Your logo on every screen, in your look, on their home screen."],
     sale: d ? [...LIMIT, "Your products at every fill", "A slim bar shows products that fit their car. One tap opens your store."]
       : [...LIMIT, "Your sale and your parts at every fill", "A slim bar shows your current sale, then products that fit their car. One tap opens your store."],
@@ -36,11 +40,13 @@ const captions = (d) => {
 };
 // The scenes in order. A demo company can set its own order and wording in demos/brands.js (`slides`), for example
 // when its kit already handles any blend, so the deck speaks to what that company's customers need.
-const DEFAULT_ORDER = ["open", "problem", "gallons", "learns", "service", "brand", "sale", "support", "tuner", "shop", "cars", "share", "runs", "close"];
+const DEFAULT_ORDER = ["open", "problem", "gallons", "learns", "service", "other", "brand", "sale", "support", "tuner", "shop", "cars", "share", "runs", "close"];
 
 async function record(browser, who, shapeName) {
   const d = who === "lp1" ? null : DEMOS[who];
-  const CAP = { ...captions(d), ...((d && d.slides && d.slides.captions) || {}) };
+  // A company whose customers' cars adapt on their own (OE flex fuel, any-blend kits) gets the one-pump app; the others the pump plan.
+  const one = !!(d && d.slides && d.slides.pumps === "one"), HOME = one ? "h1:has-text('Fill up')" : "h1:has-text('Pump plan')";
+  const CAP = { ...captions(d, one), ...((d && d.slides && d.slides.captions) || {}) };
   const order = (d && d.slides && d.slides.order) || DEFAULT_ORDER;
   const captioned = order.filter((k) => CAP[k]);
   const size = SHAPES[shapeName], label = d ? d.title.replace(/[^A-Za-z0-9]+/g, "-") : "LIMIT1", name = `${label}-Flex-Fuel-sales-${shapeName}`;
@@ -61,11 +67,10 @@ async function record(browser, who, shapeName) {
   if (d) await app.locator("[data-act=previewStart]").click();
   else { await app.locator("#email").fill("you@example.com"); await app.locator("text=Send me a code").click(); await app.locator("#code").fill("482913"); await app.locator("button:has-text('Sign in')").click(); }
   await app.locator("[data-k=model][data-v=grc]").click(); await app.locator("[data-k=year][data-v='2024']").click();
-  // A company whose customers' cars adapt on their own (OE flex fuel) gets the one-pump app; the others the pump plan.
-  const one = !!(d && d.slides && d.slides.pumps === "one"), HOME = one ? "h1:has-text('Fill up')" : "h1:has-text('Pump plan')";
+  // The tune limit is asked with two pumps only, so it is set there first (the deck's pump plan uses it).
+  if (d && d.slides && d.slides.tuneLimit) { await app.locator("[data-k=pumps][data-v=two]").click(); await app.locator(`[data-k=tuneLimit][data-v='${d.slides.tuneLimit}']`).click(); }
   await app.locator(`[data-k=pumps][data-v=${one ? "one" : "two"}]`).click();
   if (!d) await app.locator("[data-k=pkg][data-v=kit]").click();
-  if (d && d.slides && d.slides.tuneLimit) await app.locator(`[data-k=tuneLimit][data-v='${d.slides.tuneLimit}']`).click();
   await app.locator("#c-e85").click(); await app.locator('.srow:has-text("911 Tek Dr")').click();
   await app.locator("button:has-text('Save and start')").click(); await app.locator(HOME).waitFor();
   if (!d) { await frame.evaluate(() => { setTimeout(() => location.reload(), 0); }); await page.waitForTimeout(400); }
@@ -102,10 +107,39 @@ async function record(browser, who, shapeName) {
       await frame.evaluate(() => document.activeElement && document.activeElement.blur());
       await hold(500); await ring(app.locator("#readout")); await snap("gallons", true);
     },
-    // The flex sensor reading box on the pump screen: what a gauge shows goes in here.
+    // Where a gauge's reading goes: the flex sensor box on the pump plan, or the one-pump Fill screen's optional
+    // before and after readings (with both, the app measures the station's E85).
     gauge: async () => {
-      await caption("gauge"); await go("pump", "h1:has-text('Pump plan')");
-      await hold(500); await ring(app.locator("label[for=sensor]")); await snap("gauge", true);
+      await caption("gauge");
+      if (one) {
+        await go("pump", HOME); await app.locator("[data-act=showEth]").click(); await app.locator("#f-before").waitFor();
+        await frame.evaluate(() => document.activeElement && document.activeElement.blur());
+        await hold(500); await ring(app.locator("#app .grid2:has(#f-before)")); await snap("gauge", true);
+      } else {
+        await go("pump", HOME);
+        await hold(500); await ring(app.locator("label[for=sensor]")); await snap("gauge", true);
+      }
+    },
+    // The other way of filling up: switch in Your car, show its pump screen, then switch back.
+    other: async () => {
+      const pumps = async (v) => {
+        await go("car", "text=Gas grade you"); await app.locator(`[data-k=pumps][data-v=${v}]`).click();
+        await app.locator("form[data-form=saveCar] button[type=submit]").click(); await hold(900);
+      };
+      await caption("other"); await pumps(one ? "two" : "one");
+      if (one) {
+        await go("pump", "h1:has-text('Pump plan')"); await app.locator("#dte").fill("34"); await app.locator("#sensor").fill("38");
+        await frame.waitForFunction(() => /gal/.test(document.querySelector("#readout").innerText));
+        await frame.evaluate(() => document.activeElement && document.activeElement.blur());
+        await hold(500); await ring(app.locator("#readout"));
+      } else {
+        await go("pump", "h1:has-text('Fill up')"); await app.locator("#f-dte").fill("35");
+        await frame.evaluate(() => document.activeElement && document.activeElement.blur());
+        await hold(500); await ring(app.locator("#fillEst"));
+      }
+      await snap("other", true);
+      await pumps(one ? "one" : "two"); await go("pump", HOME);
+      if (!one) { await app.locator("#sensor").fill(""); await frame.evaluate(() => document.activeElement && document.activeElement.blur()); }
     },
     fill: async () => {
       await caption("fill"); await go("pump", "h1:has-text('Fill up')");

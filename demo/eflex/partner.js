@@ -4,7 +4,7 @@ window.PARTNER = {
   "product": "Flex Fuel",
   "poweredBy": "Powered by Shady Acres LLC",
   "concept": "A concept by Shady Acres LLC, made to show eFlexFuel what the app could do for its customers. Not an official eFlexFuel product.",
-  "tagline": "Exactly how much E85 to pump for your eFlexFuel flex fuel kit and tune, a fill log that learns your station's real E85, and service reminders for your car.",
+  "tagline": "What each fill will take and cost, each station's real E85, what E85 really costs per mile, and service reminders for your car. Made for kits that run any blend, with a blend plan for anyone who mixes at the pump.",
   "models": [
     {
       "id": "grc",
@@ -40,7 +40,7 @@ window.PARTNER = {
     ]
   },
   "demo": true,
-  "defaultPumps": "two",
+  "defaultPumps": "one",
   "logo": {
     "light": "logo.svg",
     "dark": "logo.svg",

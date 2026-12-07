@@ -9,7 +9,7 @@ const FRAME = require("./frames");
 const ROOT = path.resolve(__dirname, "..");
 const OUT = path.join(ROOT, "video", "out");
 const LINKS = path.join(__dirname, "share-links.json");
-// eFlexFuel's page was sent on Nov 30 with its six screenshots; it is kept as sent.
+// eFlexFuel's page (slides plus six screenshots) is kept by hand: updated Dec 7, 2026 for the one-pump app.
 const KEEP = new Set(["eflex"]);
 
 const links = fs.existsSync(LINKS) ? JSON.parse(fs.readFileSync(LINKS, "utf8")) : {};
