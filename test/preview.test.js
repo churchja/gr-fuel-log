@@ -115,7 +115,7 @@ const W = path.resolve(__dirname, "..");
   await go("about", "text=E85 stations as of");
   const about = await text();
   log("8 about:", about.slice(0, 300));
-  expect(/Version 47/.test(about) && /Call 815-345-3035/.test(about), "About page wrong");
+  expect(/Version 48/.test(about) && /Call 815-345-3035/.test(about), "About page wrong");
 
   // 9 A reload keeps the tab's preview; Start over wipes it
   await page.reload(); await page.waitForSelector(".brandbar");
@@ -146,7 +146,7 @@ const W = path.resolve(__dirname, "..");
   // 11 Sign out starts over too; nothing left the page; no errors or sideways scrolling
   await go("more", "text=Signed in as");
   log("11 more:", (await text()).slice(0, 200));
-  expect(await page.getAttribute("nav[aria-label=More] a.item:has-text('How to use the app')", "href") === "https://www.youtube.com/shorts/j4VIa6ebGZo", "the preview's More should link the how-to video");
+  expect(await page.getAttribute("nav[aria-label=More] a.item:has-text('How to use the app')", "href") === "https://www.youtube.com/shorts/vaG4zbeeRMM", "the preview's More should link the how-to video");
   await page.click("[data-act=signOut]"); await page.waitForSelector("[data-act=previewStart]");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   log("   requests outside the page:", outside.length ? outside : "none", "| overflow:", overflow, "| errors:", errors.length ? errors : "none");

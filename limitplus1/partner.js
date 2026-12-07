@@ -12,7 +12,7 @@ window.PARTNER = {
   defaultPumps: "two",              // LIMIT+1's kit owners blend, so setup opens on "Yes, two pumps"
   // The how-to video linked from More. For now this is GR Fuel Log's own video (same steps, GR Fuel Log's look);
   // swap in a LIMIT+1 one when there is one, or delete the line to show no link.
-  howTo: "https://www.youtube.com/shorts/j4VIa6ebGZo",
+  howTo: "https://www.youtube.com/shorts/vaG4zbeeRMM",
 
   // Cars LIMIT+1 sells flex fuel kits and tunes for. The GR86 / BRZ uses Toyota's GR86 service schedule.
   models: [{ id: "grc", name: "GR Corolla" }, { id: "gr86", name: "GR86 / BRZ" }, { id: "supra", name: "GR Supra", soon: true }],

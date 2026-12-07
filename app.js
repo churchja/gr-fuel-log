@@ -11,13 +11,13 @@
   const num = C.num;
   const today = () => new Date().toLocaleDateString("en-CA");
   const fmtDate = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
-  const APP_VERSION = 47, APP_DATE = "2026-11-30"; // bump with the ?v= numbers in index.html and sw.js
+  const APP_VERSION = 48, APP_DATE = "2026-12-07"; // bump with the ?v= numbers in index.html and sw.js
   const fmtShort = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
   const money = (x) => x === null || x === undefined ? "—" : "$" + Number(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const miles = (x) => Math.round(x).toLocaleString("en-US");
   const SK = P ? P.storageKey + "-" : ""; // a partner version keeps its own notes on the phone
   // The how-to video, linked from More. A partner version names its own in partner.js (howTo), or shows none.
-  const HOWTO = P ? P.howTo || "" : "https://www.youtube.com/shorts/j4VIa6ebGZo";
+  const HOWTO = P ? P.howTo || "" : "https://www.youtube.com/shorts/vaG4zbeeRMM";
   const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
   const deviceId = (() => { let id = store.get("device-id"); if (!id) { id = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); store.set("device-id", id); } return id; })();
   const ICONS = {
@@ -866,7 +866,7 @@
       ["service", "Service", next && next.dueMiles !== null ? `Next: ${next.name}. ${dueTxt(next)}` : "Oil changes and scheduled service reminders", next ? svcChip(next) : ""],
       ["learned", "What the app has learned", onePump() ? "E85 strength, fuel left" : "E85 strength, your sensor, fuel left, accuracy", ""],
       ["car", "Your car and settings", onePump() ? "Model year, how you fill up, gas, receipts, sharing" : "Model year, target, tune limit, gas, receipts, sharing", ""],
-      ...(HOWTO ? [[HOWTO, "How to use the app", "A one-minute video on YouTube", ""]] : []),
+      ...(HOWTO ? [[HOWTO, "How to use the app", "A 90-second video on YouTube", ""]] : []),
       P ? ["about", "About and contact", `Contact ${P.logo.alt}, the app's version, where its data comes from`, ""] : ["about", "About and disclaimer", "What the app is and where its data comes from", ""],
     ];
     if (isAdmin()) items.push(["admin", "Admin", "Sign-ups, warnings, receipt budget", ""]);
