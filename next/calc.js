@@ -173,6 +173,9 @@
   function deriveRows(fills, settings) {
     const s = withDefaults(settings);
     const sorted = [...fills].sort(byDateOdo);
+    // mpg, fill to full: miles since the last fill to full over every gallon put in since, partial fills included.
+    // (The live app divides by the last fill's gallons only, which reads low after a partial fill.)
+    let lastFullOdo = null, since = 0;
     return sorted.map((f, i) => {
       const prev = sorted[i - 1], next = sorted[i + 1];
       const t = stopTotals(f, s);
@@ -183,8 +186,14 @@
       const after = num(f.sensor_after), nextBefore = next && gap !== null && gap > 0 && gap <= 450 ? num(next.sensor_before) : null;
       const blend = after ?? nextBefore;
       const target = num(f.target) ?? s.target;
+      since += t.gallons;
+      let mpg = null, mpgMiles = null, mpgGallons = null;
+      if (f.full !== false) {
+        if (lastFullOdo !== null && odo !== null && odo > lastFullOdo && since > 0) { mpgMiles = odo - lastFullOdo; mpgGallons = since; mpg = mpgMiles / mpgGallons; }
+        lastFullOdo = odo; since = 0;
+      }
       return {
-        f, t, miles, cpm: miles ? t.cost / miles : null, mpg: miles && f.full !== false && t.gallons > 0 ? miles / t.gallons : null,
+        f, t, miles, cpm: miles ? t.cost / miles : null, mpg, mpgMiles, mpgGallons,
         blend, blendSrc: after !== null ? "after" : nextBefore !== null ? "next" : null, target, band: bandOf(blend, target, s.tuneLimit),
       };
     });
@@ -194,7 +203,7 @@
     const withMiles = rows.filter((r) => r.miles);
     const miles = withMiles.reduce((a, r) => a + r.miles, 0), cost = withMiles.reduce((a, r) => a + r.t.cost, 0);
     const mpgRows = rows.filter((r) => r.mpg);
-    const mm = mpgRows.reduce((a, r) => a + r.miles, 0), mg = mpgRows.reduce((a, r) => a + r.t.gallons, 0);
+    const mm = mpgRows.reduce((a, r) => a + r.mpgMiles, 0), mg = mpgRows.reduce((a, r) => a + r.mpgGallons, 0);
     const banded = rows.filter((r) => r.band !== "none");
     return {
       cpm: miles ? cost / miles : null, mpg: mg ? mm / mg : null,

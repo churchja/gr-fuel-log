@@ -118,3 +118,31 @@ t("next: $30 plan", d30.cost <= 30 && d30.cost > 29 && d30.partial && !d30.cappe
 const d100 = C.planForDollars({ ...A, dte: 35, sensor: 38, e85: 85, e85Sd: 2 }, 100, pr);
 t("next: money covers a full tank", d100.capped && !d100.partial && d100.cost < 100, d100);
 t("next: dollars need prices", C.planForDollars({ ...A, dte: 35, sensor: 38, e85: 85, e85Sd: 2 }, 30, { gas: 3.89 }) === null && C.planForDollars({ ...A, dte: 35, sensor: 38, e85: 85, e85Sd: 2, gasOnly: true }, 30, { gas: 3.89 }) !== null, null);
+// mpg, fill to full: miles since the last fill to full over every gallon put in since. The live app divides by the
+// last fill's gallons only, so after a partial fill it reads low.
+const gasFill = (id, date, odometer, gallons, full) => ({ id, date, odometer, full, stops: [{ kind: "gas", gallons, price: 3.5 }] });
+const mp = C.deriveRows([gasFill("a", "2026-05-01", 1000, 11, true), gasFill("b", "2026-05-04", 1200, 3, false), gasFill("c", "2026-05-08", 1400, 9, true)], {});
+t("next: mpg after a partial fill: 400 mi on 3 + 9 gal", Math.abs(mp[2].mpg - 400 / 12) < 1e-9 && mp[2].mpgMiles === 400 && mp[2].mpgGallons === 12 && Math.abs(C.summarize(mp).mpg - 400 / 12) < 1e-9, mp[2]);
+t("next: no mpg on the partial fill itself", mp[1].mpg === null && mp[0].mpg === null, mp.map((r) => r.mpg));
+t("next: no mpg when the last full fill has no odometer", rowsN[2].mpg === null, rowsN[2].mpg);
+// Every fill to full: the same mpg as the live app, fill by fill and in the summary.
+{
+  const { readFileSync } = await import("node:fs"), vm = await import("node:vm");
+  const live = {};
+  vm.runInNewContext(readFileSync(new URL("../calc.js", import.meta.url), "utf8"), { window: live });
+  let s = 5, bad = null;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 100 && !bad; k++) {
+    let odo = 20000, day = 1;
+    const fs = Array.from({ length: 2 + Math.floor(rnd() * 20) }, (_, i) => {
+      odo += 150 + Math.floor(rnd() * 250); day += 1 + Math.floor(rnd() * 6);
+      const d = new Date(Date.UTC(2026, 0, day)).toISOString().slice(0, 10);
+      return { id: String(i), date: d, odometer: rnd() < 0.08 ? null : odo, full: true, sensor_after: 40,
+        stops: [{ kind: "e85", gallons: 2 + Math.round(rnd() * 50) / 10, price: 2.4 }, { kind: "gas", gallons: 3 + Math.round(rnd() * 40) / 10, price: 4 }] };
+    });
+    const a = live.Calc.deriveRows(fs, {}), b = C.deriveRows(fs, {});
+    if (a.some((r, i) => r.mpg !== b[i].mpg)) bad = { k, a: a.map((r) => r.mpg), b: b.map((r) => r.mpg) };
+    else if (live.Calc.summarize(a).mpg !== C.summarize(b).mpg) bad = { k, a: live.Calc.summarize(a).mpg, b: C.summarize(b).mpg };
+  }
+  t("next: every fill to full: same mpg as the live app (100 histories)", !bad, bad);
+}

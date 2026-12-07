@@ -22,6 +22,7 @@ The next version of GR Fuel Log, built on the live app and kept apart from it wh
    - "When you fill up, do you mix E85 and gas?" comes first, with nothing picked for a new owner.
    - Setup also asks plainly whether to share fills with other owners.
 8. **Your data.** You can download your fills and service log as spreadsheet files (CSV), and delete your account.
+9. **mpg after a partial fill.** History's mpg counts every gallon since the last fill to full, so a partial fill no longer makes it read low. The live app divides the miles by the last fill's gallons only: 400 miles on 3 + 9 gallons shows 22.2 mpg there and 33.3 here. When every fill is to full, both show the same numbers.
 
 ## Delete account
 
