@@ -142,10 +142,10 @@ body.lp1 .card .done { font-size: calc(100px * var(--c)); color: #ffffff; }
   const $ = (id) => document.getElementById(id);
   const B = {
     grfl: { page: "../index.html", homeUrl: "fuel.shadyacres.my", brandline: "GR FUEL LOG",
-      open: '<span class="mark">GR FUEL LOG</span><span class="big">How to use it</span><span class="sub">Six steps. About a minute.</span>',
+      open: '<span class="mark">GR FUEL LOG</span><span class="big">How to use it</span><span class="sub">Six steps and a tip. About a minute and a half.</span>',
       close: '<span class="done">That\'s it.</span><span class="label">Also inside</span><div class="list"><span>Service reminders</span><span>Your fill history</span><span>Community numbers</span></div><span class="url">fuel.shadyacres.my</span><span class="sub">Free. No ads.</span>' },
     lp1: { page: "../limitplus1/index.html", homeUrl: "Your link from LIMIT+1", brandline: '<img src="../limitplus1/logo-white.png" alt="LIMIT+1"><small>Flex Fuel</small>',
-      open: '<img class="logo" src="../limitplus1/logo-white.png" alt="LIMIT+1"><span class="name">Flex Fuel</span><span class="big">How to use it</span><span class="sub">Six steps. About a minute.</span>',
+      open: '<img class="logo" src="../limitplus1/logo-white.png" alt="LIMIT+1"><span class="name">Flex Fuel</span><span class="big">How to use it</span><span class="sub">Six steps and a tip. About a minute and a half.</span>',
       close: '<span class="done">That\'s it.</span><span class="label">Also inside</span><div class="list"><span>Service reminders</span><span>Your fill history</span><span>Community numbers</span><span>LIMIT+1, one tap away</span></div><img class="logo" style="width:calc(330px * var(--c))" src="../limitplus1/logo-white.png" alt="LIMIT+1"><span class="sub">Powered by Shady Acres LLC</span><span class="fine">A concept by Shady Acres LLC. Not an official LIMIT+1 product.</span>' },
   }[brand];
   if (sales) {
@@ -171,11 +171,11 @@ body.lp1 .card .done { font-size: calc(100px * var(--c)); color: #ffffff; }
 
   window.stage = {
     card(name) { $("open").classList.toggle("on", name === "open"); $("close").classList.toggle("on", name === "close"); },
-    // The caption for a step: fades out, changes, fades back in.
-    step(n, title, text) {
+    // The caption for a step: fades out, changes, fades back in. `pill` replaces "Step n" (the tip after the steps).
+    step(n, title, text, pill) {
       const c = $("caption"); c.classList.add("out");
       setTimeout(() => {
-        $("pill").textContent = "Step " + n; $("title").textContent = title; $("text").textContent = text;
+        $("pill").textContent = pill || "Step " + n; $("title").textContent = title; $("text").textContent = text;
         [...$("progress").children].forEach((s, i) => s.classList.toggle("on", i < n));
         c.classList.remove("out");
       }, 230);

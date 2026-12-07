@@ -7,18 +7,20 @@ const { BASE, OUT, BRANDS, launch, route, receiptText } = require("./harness");
 const SHAPES = { vertical: { width: 1080, height: 1920 }, landscape: { width: 1920, height: 1080 } };
 const FILES = { grfl: "GR-Fuel-Log-how-to", lp1: "LIMIT1-Flex-Fuel-how-to" };
 const FPS = 30;
-// When each scene ends, in seconds: open, steps 1 to 6, close.
-const END = { open: 3, s1: 10, s2: 18, s3: 28, s4: 40.5, s5: 56, s6: 65, close: 73 };
+// When each scene ends, in seconds: open, steps 1 to 6, the one-pump tip, close.
+const END = { open: 3, s1: 10, s2: 18, s3: 28, s4: 40.5, s5: 56, s6: 65, tip: 79, close: 87 };
 const STEPS = {
   grfl: [
     ["Add it to your home screen", "Open fuel.shadyacres.my. Tap Share, then Add to Home Screen. It opens like an app."],
     ["Sign in", "Type your email. We send you a code. No password."],
-    ["Set up your car", "Pick your model year, your tune's ethanol limit and your E85 station."],
+    ["Set up your car", "Pick your model year. Mix E85 and gas? Tap Yes, two pumps, then your tune's ethanol limit and E85 station."],
     ["Get your pump plan", "Enter miles to empty and your flex sensor reading. Pump that much E85 first, then fill up with gas."],
     ["Log the fill", "Tap Log this fill. Scan the receipt or type the gallons, then save."],
     ["Add the reading after", "Once the gauge settles, enter the new sensor reading. That's how the app learns your station's real E85."],
   ],
 };
+// After the steps: owners who just run E85 (or whose car adapts on its own) pick one pump instead.
+const TIP = ["Just run E85?", "Pick No, one pump, at setup or later in Your car. One Fill screen shows the gallons and cost to expect."];
 STEPS.lp1 = STEPS.grfl.map((s) => [...s]);
 STEPS.lp1[0][1] = "Open the link LIMIT+1 sends you. Tap Share, then Add to Home Screen. It opens like an app.";
 STEPS.lp1[2][1] = "Pick your car, model year, LIMIT+1 package and your E85 station.";
@@ -144,6 +146,21 @@ async function record(browser, brand, shapeName) {
     await tap(app.locator("form.after-ask button[type=submit]"));
     await frame.waitForFunction(() => !document.querySelector("form.after-ask"));
     await until(END.s6);
+
+    // Tip: just run E85? One pump, switched here in Your car, gives one Fill screen with the gallons and cost to expect.
+    await stage("step", 6, ...TIP, "Tip"); await hold(900);
+    await tap(app.locator("#tabs nav a[href='#more']")); await app.locator("a.item:has-text('Your car and settings')").waitFor(); await hold(700);
+    await tap(app.locator("a.item:has-text('Your car and settings')")); await app.locator("[data-k=pumps][data-v=one]").waitFor(); await hold(500);
+    await glide(app.locator("[data-k=pumps][data-v=one]"));
+    await tap(app.locator("[data-k=pumps][data-v=one]")); await hold(700);
+    await glide(app.locator("form[data-form=saveCar] button[type=submit]"));
+    await tap(app.locator("form[data-form=saveCar] button[type=submit]")); await app.locator("h1:has-text('Fill up')").waitFor(); await hold(900);
+    await type(app.locator("#f-dte"), "35", 190);
+    await frame.evaluate(() => document.activeElement && document.activeElement.blur());
+    await frame.waitForFunction(() => /gal/.test(document.querySelector("#fillEst").innerText)); await hold(500);
+    const fb = await app.locator("#fillEst").boundingBox();
+    await stage("ring", fb.x, fb.y, fb.width, fb.height);
+    await until(END.tip);
 
     // Close
     await stage("card", "close");
