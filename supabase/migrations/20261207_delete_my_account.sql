@@ -1,4 +1,4 @@
--- "Delete my account" for the next version of GR Fuel Log (next/). NOT APPLIED YET: apply only once Jason approves.
+-- "Delete my account" for the next version of GR Fuel Log (next/). Applied Dec 7, 2026 with Jason's OK.
 -- A member deletes their own sign-in. Everything that's theirs goes with it through the existing foreign keys:
 -- profiles, fills, oil_changes, car_model, my_stations, devices, receipt_reads and partner_access cascade on delete;
 -- stations they added and their sign-up log line stay, with their user id cleared (ON DELETE SET NULL).

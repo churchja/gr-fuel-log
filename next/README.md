@@ -23,9 +23,9 @@ The next version of GR Fuel Log, built on the live app and kept apart from it wh
    - Setup also asks plainly whether to share fills with other owners.
 8. **Your data.** You can download your fills and service log as spreadsheet files (CSV), and delete your account.
 
-## Before it can go live
+## Delete account
 
-- **Delete account needs a database function:** `supabase/migrations/20261207_delete_my_account.sql`. It isn't applied yet. Until it is, the button says deleting isn't switched on yet, and nothing is deleted. Applying it changes nothing for the live app, which never calls it.
+- **On since Dec 7, 2026.** The database function in `supabase/migrations/20261207_delete_my_account.sql` is applied. Members can call it, signed-out visitors can't, and it only ever deletes the caller's own account. The live app never calls it.
 
 ## Tests
 
