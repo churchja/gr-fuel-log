@@ -253,6 +253,26 @@ module.exports = {
       .preview-ribbon { background: #333333 !important; }
       .brandbar img { height: 16px; } .signin .brandmark img, .brandmark img { height: 24px; }`,
   },
+  // Read Dec 7, 2026, after Alex Forte' asked about price: look-only, the Focus ST and Mazdaspeed 3 and 6 aren't in the
+  // app yet. The look is the site's dark header (#101010) and green (#058f33); its logo file is only 225 x 59.
+  graveyard: {
+    lookOnly: true, title: "Graveyard Performance", site: "https://www.graveyardperformance.com",
+    logo: "https://www.graveyardperformance.com/cdn/shop/files/logo_gray.png?v=1745580418",
+    scheme: "dark", screens: ["welcome", "pump", "history", "about"],
+    fonts: "family=Roboto:wght@400;500;700",
+    partner: { ...base("Graveyard Performance", "Graveyard Performance"), id: "graveyard", storageKey: "graveyard",
+      contact: { phone: "801-769-6929", website: "https://www.graveyardperformance.com", info: "sales@graveyardperformance.com" },
+      promo: { items: [{ name: "Gravedigger ethanol content sensor kit", url: "https://www.graveyardperformance.com/products/gravedigger-focus-st-ethanol-content-sensor-kit", models: ["grc"] },
+        { name: "Gravedigger parts", url: "https://www.graveyardperformance.com/collections/gravedigger", models: ["grc"] },
+        { name: "Fueling upgrades", url: "https://www.graveyardperformance.com/collections/fueling", models: ["grc"] }] } },
+    css: `:root { --bg: #101010; --surface: #1a1a1a; --sunken: #242424; --ink: #f2f2f2; --muted: #a8a8a8; --line: #2e2e2e; --dash: #3d3d3d; --accent: #058f33; --accent-ink: #ffffff; --accent-text: #34c063; --highlight: #0f2a17;
+        --go: #058f33; --go-ink: #ffffff; --go-edge: #058f33; --readout: #000000; --readout-ink: #ffffff; --readout-text: #f2f2f2; --brand: #058f33; --promo-bg: #000000;
+        --good: #63cf96; --good-bg: #15301f; --warn: #f2a66c; --warn-bg: #382315; --danger: #ff7088; --danger-bg: #3c1520; --low: #8fb3ff; --high: #ff8a8a;
+        --display: Roboto, "Segoe UI", Arial, sans-serif; --body: Roboto, "Segoe UI", Arial, sans-serif; color-scheme: dark; }
+      h1, h2, .btn.primary { text-transform: uppercase; letter-spacing: .04em; font-weight: 700; }
+      .dark, .readout { border: 1px solid #2e2e2e; }
+      .brandbar img { height: 26px; } .signin .brandmark img, .brandmark img { height: 46px; }`,
+  },
   // Not a company: a sample in the app's own look, for the companies that don't have a demo of their own yet.
   // "Your Shop", its logo (demo/sample/logo.png, drawn here, not fetched), sale, products and phone number are
   // placeholders that show where a company's own would go. The support request reaches Jason.
