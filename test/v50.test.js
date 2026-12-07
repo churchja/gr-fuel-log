@@ -1,7 +1,7 @@
-// The next version (next/), tested on its own: the plan with no account, the safer limit check, partial and dollar
-// plans, the pump screen, the setup questions, saving with no signal, spreadsheet export and account deletion.
-// The live app (the files one folder up) is tested by the other tests and isn't touched by this version.
-// Run: node test/next.test.js
+// What GR Fuel Log 50 added (tested at /next/ until it became the main app on Dec 7, 2026): the plan with no account,
+// the safer limit check, partial and dollar plans, the pump screen, the setup questions, saving with no signal,
+// spreadsheet export and account deletion. test/ui.test.js covers the rest of the app.
+// Run: node test/v50.test.js
 const { chromium } = require("playwright");
 const fs = require("fs"), path = require("path");
 const W = path.resolve(__dirname, "..");
@@ -24,15 +24,15 @@ const PRESET = { setupDone: true, pumps: "two", target: 40, tuneLimit: 50, gasGr
   });
   const log = (...a) => console.log(...a);
   const text = async (sel) => (await page.locator(sel).innerText()).replace(/\s+/g, " ");
-  const shot = (n) => page.screenshot({ path: `${W}/test/shot-next-${n}.png`, fullPage: true });
+  const shot = (n) => page.screenshot({ path: `${W}/test/shot-v50-${n}.png`, fullPage: true });
   const calls = () => page.evaluate(() => window.__calls);
-  const URL0 = "http://localhost:4173/next/index.html";
+  const URL0 = "http://localhost:4173/index.html";
 
-  // 1 Front page: the plan with no account, this version's tag, the disclaimer still at the bottom
+  // 1 Front page: the plan with no account, no testing tag now it's the main app, the disclaimer still at the bottom
   await page.goto(URL0); await page.waitForSelector("[data-act=tryPlan]");
-  const tag = await text(".nexttag"), fineBox = await page.locator("p.fine").boundingBox();
-  log("1 front page:", tag, "| try button:", await text("[data-act=tryPlan]"), "| disclaimer bottom", Math.round(fineBox.y + fineBox.height));
-  expect(/next version/i.test(tag) && fineBox.y + fineBox.height > 760, "front page tag or disclaimer is wrong");
+  const tags = await page.locator(".nexttag").count(), fineBox = await page.locator("p.fine").boundingBox();
+  log("1 front page: try button:", await text("[data-act=tryPlan]"), "| testing tags", tags, "| disclaimer bottom", Math.round(fineBox.y + fineBox.height));
+  expect(tags === 0 && fineBox.y + fineBox.height > 760, "front page tag or disclaimer is wrong");
   await shot("front");
 
   // 2 The plan with no account matches the math, sends nothing and keeps its settings on the phone
@@ -198,5 +198,5 @@ const PRESET = { setupDone: true, pumps: "two", target: 40, tuneLimit: 50, gasGr
   log("errors:", errors.length ? errors : "none");
   expect(!errors.length, "page errors");
   await browser.close();
-  log("PASS next version");
+  log("PASS version 50");
 })().catch((e) => { console.error("FAIL", e.message); process.exit(1); });

@@ -11,9 +11,7 @@
   const num = C.num;
   const today = () => new Date().toLocaleDateString("en-CA");
   const fmtDate = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
-  const APP_VERSION = 50, APP_DATE = "2026-12-07"; // bump with the ?v= numbers in index.html and sw.js
-  // This is the next version, in testing at /next/. The live app (one folder up) is left exactly as it is.
-  const CHANNEL = "next version, in testing";
+  const APP_VERSION = 49, APP_DATE = "2026-12-07"; // bump with the ?v= numbers in index.html and sw.js
   const fmtShort = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
   const money = (x) => x === null || x === undefined ? "—" : "$" + Number(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const miles = (x) => Math.round(x).toLocaleString("en-US");
@@ -21,8 +19,7 @@
   // The how-to video, linked from More. A partner version names its own in partner.js (howTo), or shows none.
   const HOWTO = P ? P.howTo || "" : "https://www.youtube.com/shorts/vaG4zbeeRMM";
   const WATCH = "https://www.youtube.com/watch?v=A4hTJjQ2quU"; // the same how-to in landscape, on GR Fuel Log's front page
-  const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } }, del(k) { try { localStorage.removeItem(k); } catch { /* private mode */ } } };
-  const NK = "next-"; // this version's own notes on the phone (guest settings, saved data, fills waiting to upload)
+  const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
   const deviceId = (() => { let id = store.get("device-id"); if (!id) { id = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); store.set("device-id", id); } return id; })();
   const ICONS = {
     pump: "M4 20V6a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v14M3 20h12M6 9h6M14 10h2a2 2 0 0 1 2 2v4a1.5 1.5 0 0 0 3 0V8l-3-3",
@@ -41,9 +38,7 @@
   const S = {
     ready: false, user: null, profile: null, settings: C.withDefaults({}), fills: [], oil: [], svcLog: [], car: null, myStations: [], stations: [], quota: null,
     community: null, communityDays: 90, admin: null, view: "pump", offline: !navigator.onLine, flash: "",
-    pump: { dte: "", sensor: "", which: "primary", other: null, mode: "full", amount: "", gasOnly: false, priceE85: "", priceGas: "", showPrices: false },
-    // guest: the pump plan with no account. big: the pump screen. stale: showing data saved on this phone.
-    guest: /^#try\b/.test(location.hash), big: false, stale: null, loadFailed: false, offlineAuth: false, wake: null,
+    pump: { dte: "", sensor: "", which: "primary", other: null },
     known: [], picker: null, loc: null, geoPerm: "unknown", stationId: null, stationDetail: null, pumpSuggest: null, fillSuggest: null,
     form: null, oilForm: null, remForm: null, svc: null, carForm: null,
     signin: { step: "email", email: store.get(SK + "last-email") || "", code: "", error: "", busy: false, captcha: "" },
@@ -51,9 +46,6 @@
   const isAdmin = () => !!(S.profile && S.profile.is_admin);
   const approved = () => !!(S.profile && S.profile.status === "approved") && (!P || S.partnerStatus === "approved");
   const needsSetup = () => approved() && !S.settings.setupDone && !S.settings.primaryE85 && S.fills.length === 0 && !S.setupDone;
-  // The pump plan with no account: someone trying the app, or a member whose data couldn't load.
-  const isGuest = () => !!S.guest && (!S.user || !S.profile);
-  const canPlan = () => approved() || isGuest();
 
   // ---------- data ----------
   async function loadAll() {
@@ -69,80 +61,15 @@
       sb.rpc("stations_known", { p_lat: null, p_lon: null }),
       P ? sb.rpc("partner_request", { p_partner: P.id }) : Promise.resolve({ data: null }),
     ]);
-    if (!p.data && p.error && netErr(p.error)) { if (!useSnapshot(uid)) S.loadFailed = true; return; }
-    S.loadFailed = false; S.stale = null; S.offlineAuth = false;
     if (P) S.partnerStatus = pa.data || "pending";
     S.profile = p.data || null;
     S.settings = C.withDefaults(S.profile && S.profile.settings);
     S.fills = f.data || []; setSvcLog(o.data || []); S.car = c.data || null; S.myStations = ms.data || []; S.stations = st.data || []; S.quota = q.data || null; S.known = kn.data || [];
-    mergeQueued(); saveSnapshot();
     if (S.pump.sensor === "") { const last = C.deriveRows(S.fills, S.settings).slice(-1)[0]; if (last && last.blend !== null) S.pump.sensor = String(Math.round(last.blend)); }
   }
   async function reloadFills() {
     const [f, o] = await Promise.all([sb.from("fills").select("*").order("date").order("odometer"), sb.from("oil_changes").select("*").order("date")]);
-    if (f.data) S.fills = f.data; if (o.data) setSvcLog(o.data);
-    mergeQueued(); if (f.data) saveSnapshot();
-  }
-
-  // ---------- offline ----------
-  // The phone keeps a copy of what the app last loaded, so the plan opens with your car and stations at a pump with
-  // no signal. Fills saved offline wait here and upload when the connection is back. Each new fill carries its own id,
-  // so one that uploaded just as the signal dropped is never saved twice.
-  const netErr = (e) => !!e && (S.offline || !navigator.onLine || /fetch|network|load failed|timed? ?out|offline|aborted/i.test(String(e.message || e)));
-  const snapKey = (uid) => NK + "copy-" + uid, queueKey = () => NK + "queue-" + (S.user ? S.user.id : "");
-  function saveSnapshot() {
-    if (!S.user || !S.profile) return;
-    const snap = { at: new Date().toISOString(), profile: S.profile, fills: S.fills.filter((f) => !f._queued), svc: S.svcLog, car: S.car, myStations: S.myStations, stations: S.stations, known: S.known, partnerStatus: S.partnerStatus || null };
-    try { localStorage.setItem(snapKey(S.user.id), JSON.stringify(snap)); } catch { /* full or private mode: the plan still works online */ }
-  }
-  function useSnapshot(uid) {
-    let snap = null; try { snap = JSON.parse(store.get(snapKey(uid)) || "null"); } catch { snap = null; }
-    if (!snap || !snap.profile) return false;
-    S.profile = snap.profile; S.settings = C.withDefaults(snap.profile.settings); S.fills = snap.fills || []; setSvcLog(snap.svc || []);
-    S.car = snap.car || null; S.myStations = snap.myStations || []; S.stations = snap.stations || []; S.known = snap.known || []; if (P) S.partnerStatus = snap.partnerStatus || "pending";
-    const d = new Date(snap.at), mins = (Date.now() - d) / 60000;
-    S.stale = mins < 90 ? "a little while ago" : d.toDateString() === new Date().toDateString() ? "earlier today" : `on ${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
-    S.loadFailed = false; mergeQueued();
-    if (S.pump.sensor === "") { const last = C.deriveRows(S.fills, S.settings).slice(-1)[0]; if (last && last.blend !== null) S.pump.sensor = String(Math.round(last.blend)); }
-    return true;
-  }
-  function queue() { if (!S.user) return []; try { return JSON.parse(store.get(queueKey()) || "[]"); } catch { return []; } }
-  function setQueue(q) { if (q.length) store.set(queueKey(), JSON.stringify(q)); else store.del(queueKey()); }
-  // Fills waiting to upload show in History like any other, marked as waiting.
-  function mergeQueued() {
-    const q = queue(); if (!q.length) return;
-    let fills = S.fills.filter((f) => !f._queued);
-    for (const it of q) {
-      if (it.op === "insert") fills.push({ ...it.row, _queued: true });
-      else if (it.op === "update") fills = fills.map((f) => (f.id === it.id ? { ...f, ...it.row, _queued: true } : f));
-    }
-    S.fills = fills;
-  }
-  // Keep a save on the phone. An edit to a fill that's still waiting changes the waiting copy.
-  function enqueue(item) {
-    const q = queue(), i = q.findIndex((x) => x.op === "insert" && x.row.id === (item.id || (item.row && item.row.id)));
-    if (i >= 0 && item.op === "update") q[i] = { ...q[i], row: { ...q[i].row, ...item.row }, error: null };
-    else if (item.op === "update") { const j = q.findIndex((x) => x.op === "update" && x.id === item.id); if (j >= 0) q[j] = { ...q[j], row: { ...q[j].row, ...item.row }, error: null }; else q.push(item); }
-    else q.push(item);
-    setQueue(q); mergeQueued();
-  }
-  async function flushQueue() {
-    if (!S.user || S.offlineAuth || S.offline || flushQueue.busy) return;
-    let q = queue(); if (!q.length) return;
-    flushQueue.busy = true; let sent = 0;
-    try {
-      while (q.length) {
-        const it = q[0];
-        const res = it.op === "insert" ? await sb.from("fills").insert(it.row) : await sb.from("fills").update(it.row).eq("id", it.id);
-        if (res.error && res.error.code !== "23505") { // 23505: it already uploaded
-          if (!netErr(res.error)) { q[0] = { ...it, error: "the server didn't accept it" }; setQueue(q); }
-          break;
-        }
-        q = q.slice(1); setQueue(q); sent++;
-      }
-    } finally { flushQueue.busy = false; }
-    if (sent) { await reloadFills(); refreshLearning(); toast(sent === 1 ? "Your saved fill uploaded." : `Your ${sent} saved fills uploaded.`); render(); }
-    else render();
+    S.fills = f.data || S.fills; if (o.data) setSvcLog(o.data);
   }
   // Every logged service sits in one list; oil changes are the entries marked "oil".
   function setSvcLog(rows) { S.svcLog = rows; S.oil = rows.filter((x) => (x.item || "oil") === "oil"); }
@@ -166,11 +93,10 @@
   function route() {
     let v = location.hash.replace("#", "") || "pump";
     if (v === "oil") v = "service"; // the old name for the Service page
-    if (!VIEWS.includes(v)) v = "pump"; // #try (the plan with no account) lands here too
+    if (!VIEWS.includes(v)) v = "pump";
     if (v === "admin" && !isAdmin()) v = "more";
     if (v === "station" && !S.stationId) v = "community";
     S.view = v; S.picker = null;
-    if (S.big) { S.big = false; keepAwake(false); }
     if (v === "log" && (!S.form || (!S.form.id && !!S.form.one !== onePump()))) S.form = newForm();
     if (v === "community" && !S.community) loadCommunity();
     if (v === "about") loadSummary();
@@ -189,23 +115,20 @@
     const app = $("#app");
     let html = "";
     if (!S.ready) html = `<p class="muted">Loading…</p>`;
-    else if (S.big && canPlan()) html = vBig();
-    else if (!S.user) html = S.guest ? vGuest() : vSignin();
-    else if (!S.profile) html = S.loadFailed ? (S.guest ? vGuest() : vLoadFailed()) : `<p class="muted">Setting up your account…</p>`;
+    else if (!S.user) html = vSignin();
+    else if (!S.profile) html = `<p class="muted">Setting up your account…</p>`;
     else if (S.profile.status !== "approved") html = vPending();
     else if (P && S.partnerStatus !== "approved") html = vPartnerPending();
     else if (S.picker) html = vPicker();
     else if (needsSetup()) html = vCar(true);
     else html = banners() + ({ pump: () => (onePump() ? vFill() : vPump()), log: () => (onePump() && S.form && S.form.one ? vFill() : vLog()), history: vHistory, community: vCommunity, more: vMore, service: vService, learned: vLearned, car: () => vCar(false), about: vAbout, admin: vAdmin, station: vStation }[S.view])();
     if (P && S.user && approved()) html = brandBar() + html; // the partner's logo on every screen
-    const big = !!S.big && canPlan();
-    document.body.classList.toggle("signin", !big && !isGuest() && (!S.user || !!(S.profile && !approved()) || (!S.profile && S.loadFailed)));
-    document.body.classList.toggle("big", big);
+    document.body.classList.toggle("signin", !S.user || (S.profile && !approved()));
     app.innerHTML = html;
-    $("#tabs").hidden = big || !(S.user && approved() && !needsSetup() && !S.picker);
+    $("#tabs").hidden = !(S.user && approved() && !needsSetup() && !S.picker);
     if (!$("#tabs").hidden) renderTabs();
-    if (!S.user && !S.guest) mountTurnstile();
-    if (!big && S.view === "pump" && canPlan() && !S.picker) renderReadout();
+    if (!S.user) mountTurnstile();
+    if (S.view === "pump" && approved() && !S.picker) renderReadout();
   }
   function renderTabs() {
     const tab = { pump: "pump", log: onePump() ? "pump" : "log", history: "history", community: "community", station: "community" }[S.view] || "more";
@@ -254,11 +177,7 @@
   }
   function banners() {
     const out = [];
-    if (S.offline || S.offlineAuth) out.push(`<div class="banner info">${S.offline ? "You're offline." : "Can't reach the app's server right now."} The pump plan still works, and fills you save upload once you're back online.</div>`);
-    else if (S.stale) out.push(`<div class="banner info">Showing what this phone saved ${esc(S.stale)}. Pull down or reopen the app to refresh.</div>`);
-    const q = queue().filter((x) => x.op === "insert").length, failed = queue().find((x) => x.error);
-    if (failed) out.push(`<div class="banner warn">A fill saved on this phone couldn't upload: ${esc(failed.error)}. It's kept here; open it in History to fix it.</div>`);
-    else if (q && !S.offline && !S.offlineAuth) out.push(`<div class="banner info">Uploading ${q} fill${q === 1 ? "" : "s"} saved on this phone…</div>`);
+    if (S.offline) out.push(`<div class="banner info">You're offline. The pump plan still works; saving waits for a connection.</div>`);
     // Confirmations show in the bottom bar only, so the page doesn't jump. An Undo already showing stays.
     if (S.flash) { const el = $("#toast"); if (!(el && !el.hidden && toast.fn)) toast(S.flash); S.flash = ""; }
     if (S.view === "pump") out.push(onePump() ? "" : afterAskHtml(), serviceNoteHtml());
@@ -273,7 +192,6 @@
     const form = s.step === "email" ? `
       <form class="card" data-form="sendCode" style="color: var(--ink)">
         <label class="field" for="email">Email<input id="email" type="email" autocomplete="email" inputmode="email" required value="${esc(s.email)}"></label>
-        ${s.note ? `<p class="note-ok" role="status">${esc(s.note)}</p>` : ""}
         <div id="bot-check"></div>
         ${err}
         <button class="btn primary full" type="submit" ${s.busy ? "disabled" : ""}>${s.busy ? '<span class="spinner"></span>' : ""}Send me a code</button>
@@ -293,10 +211,9 @@
     if (P) return `<div class="stack">${markHtml()}<p class="powered">${esc(P.poweredBy)}</p><p class="soft" style="font-size:17px;color:var(--readout-soft)">${esc(P.tagline)}</p></div>
       ${form}<p style="color:var(--readout-soft);font-size:14px">No password: you sign in with a code we email you. During the preview, each new account is approved by hand.${CFG.turnstileSiteKey ? " A quick bot check runs first." : ""}</p>
       <p class="fine">${esc(P.concept)} ${DISCLAIMER}</p>`;
-    return `<div class="stack"><span class="wordmark">GR FUEL LOG</span><span class="nexttag">${esc(CHANNEL)}</span><p class="soft" style="font-size:17px;color:var(--readout-soft)">Blend math at the pump, a log that learns your E85, and real numbers from other GR Corolla owners.</p>
-      <button type="button" class="btn primary full try" data-act="tryPlan">${icon("pump", 20)}Try the pump plan<span>No account needed</span></button>
+    return `<div class="stack"><span class="wordmark">GR FUEL LOG</span><p class="soft" style="font-size:17px;color:var(--readout-soft)">Blend math at the pump, a log that learns your E85, and real numbers from other GR Corolla owners.</p>
       <a class="watch" href="${WATCH}" target="_blank" rel="noopener">${icon("play", 18)}Watch how it works<span>90-second video</span></a></div>
-      ${form}<p style="color:var(--readout-soft);font-size:14px">Sign in to save your fills. No password. New here? Signing in creates your account.${CFG.turnstileSiteKey ? " A quick bot check runs first." : ""}</p>
+      ${form}<p style="color:var(--readout-soft);font-size:14px">No password. New here? Signing in creates your account.${CFG.turnstileSiteKey ? " A quick bot check runs first." : ""}</p>
       <p class="fine">${DISCLAIMER}</p>`;
   }
   function mountTurnstile() {
@@ -360,51 +277,15 @@
   }
 
   // ---------- pump plan ----------
-  const stepperHtml = (s) => `<div class="stepper" role="group" aria-label="Target blend"><button type="button" data-act="target" data-d="-1" aria-label="Lower target">−</button><span id="tgt">E${s.target}</span><button type="button" data-act="target" data-d="1" aria-label="Raise target">+</button></div>`;
-  const readingsHtml = () => `<div class="grid2">
-          <label class="field" for="dte">Miles to empty (DTE)<input id="dte" type="number" inputmode="decimal" min="0" data-pump="dte" value="${esc(S.pump.dte)}" placeholder="35"></label>
-          <label class="field" for="sensor">Flex sensor now (%)<input id="sensor" type="number" inputmode="decimal" min="0" max="100" data-pump="sensor" value="${esc(S.pump.sensor)}" placeholder="38"></label>
-        </div>`;
-  // How much is going in: a fill to full (the usual), a set number of gallons, or a dollar amount. Gas only when the
-  // station has no E85.
-  function amountHtml() {
-    const m = S.pump.mode;
-    return `<div class="stack"><span class="small muted" id="amtLabel">How much are you adding?</span>
-          <div class="seg" role="group" aria-labelledby="amtLabel">${[["full", "Fill to full"], ["gal", "Gallons"], ["usd", "Dollars"]].map(([v, l]) => `<button type="button" data-act="amtMode" data-v="${v}" aria-pressed="${m === v}">${l}</button>`).join("")}</div>
-          ${m === "full" ? "" : `<label class="field" for="amt">${m === "gal" ? "Gallons to add, E85 and gas together" : "Dollars to spend, E85 and gas together"}<input id="amt" type="number" inputmode="decimal" min="0" step="${m === "gal" ? "0.1" : "1"}" data-pump="amount" value="${esc(S.pump.amount)}" placeholder="${m === "gal" ? "6" : "30"}"></label>`}
-          ${pricesHtml()}
-          <label class="check" for="gasOnly"><input id="gasOnly" type="checkbox" data-pumpchk="gasOnly" ${S.pump.gasOnly ? "checked" : ""}>No E85 here: plan gas only</label></div>`;
-  }
-  // Pump prices for the dollar amounts: what you typed, else the latest members logged at the plan's stations.
-  function planPrices() {
-    const s = S.settings, typed = (v) => { const n = num(v); return n !== null && n > 0 && n < C.MAX_PRICE ? { value: n, who: "typed" } : null; };
-    let e85 = null, gas = null;
-    if (!isGuest()) {
-      const st = S.pump.which === "other" && S.pump.other ? { station: S.pump.other.name, station_id: S.pump.other.id } : { station: s.primaryE85, station_id: s.primaryE85Id };
-      e85 = st.station ? stationPrice({ kind: "e85", ...st }) : null;
-      gas = s.primaryGas ? stationPrice({ kind: "gas", grade: s.gasGrade, station: s.primaryGas, station_id: s.primaryGasId }) : null;
-    }
-    return { e85: typed(S.pump.priceE85) || e85, gas: typed(S.pump.priceGas) || gas, e85Auto: e85, gasAuto: gas };
-  }
-  const whoTxt = (pr) => (pr.who === "typed" ? "" : pr.who === "members" ? " (members' latest)" : " (your last)");
-  function pricesHtml() {
-    const pr = planPrices(), s = S.settings, need = S.pump.mode === "usd" && (!pr.gas || (!pr.e85 && !S.pump.gasOnly));
-    if (!S.pump.showPrices && !need) {
-      const known = [pr.e85 && `E85 $${pr.e85.value.toFixed(2)}${whoTxt(pr.e85)}`, pr.gas && `${s.gasGrade} $${pr.gas.value.toFixed(2)}${whoTxt(pr.gas)}`].filter(Boolean).join(", ");
-      return `<p class="small muted" id="priceLine">${known ? `Prices: ${esc(known)}.` : "Add pump prices to see what each pump costs."} <button type="button" class="link" data-act="showPrices">${known ? "Change" : "Add prices"}</button></p>`;
-    }
-    return `<div class="grid2">
-          <label class="field" for="prE85">E85 $ a gallon<input id="prE85" type="number" inputmode="decimal" min="0" step="0.01" data-pump="priceE85" value="${esc(S.pump.priceE85)}" placeholder="${pr.e85Auto ? pr.e85Auto.value.toFixed(2) : "2.39"}"></label>
-          <label class="field" for="prGas">${s.gasGrade} octane $ a gallon<input id="prGas" type="number" inputmode="decimal" min="0" step="0.01" data-pump="priceGas" value="${esc(S.pump.priceGas)}" placeholder="${pr.gasAuto ? pr.gasAuto.value.toFixed(2) : "3.49"}"></label></div>`;
-  }
-  const planButtons = () => `<div class="row"><button type="button" class="btn dark grow" id="bigBtn" data-act="bigOpen" disabled>Pump screen</button>${isGuest()
-    ? `<button type="button" class="btn primary grow" data-act="guestSignin">Sign in to save</button>` : `<button class="btn primary grow" id="logPlan" data-act="logPlan" disabled>Log this fill</button>`}</div>`;
   function vPump() {
     const s = S.settings;
     return `<header class="head"><div class="stack"><span class="eyebrow">${P ? esc(P.name) : "GR Fuel Log"}</span><h1>Pump plan</h1></div>
-        ${stepperHtml(s)}</header>
+        <div class="stepper" role="group" aria-label="Target blend"><button type="button" data-act="target" data-d="-1" aria-label="Lower target">−</button><span id="tgt">E${s.target}</span><button type="button" data-act="target" data-d="1" aria-label="Raise target">+</button></div></header>
       <section class="card">
-        ${readingsHtml()}
+        <div class="grid2">
+          <label class="field" for="dte">Miles to empty (DTE)<input id="dte" type="number" inputmode="decimal" min="0" data-pump="dte" value="${esc(S.pump.dte)}" placeholder="35"></label>
+          <label class="field" for="sensor">Flex sensor now (%)<input id="sensor" type="number" inputmode="decimal" min="0" max="100" data-pump="sensor" value="${esc(S.pump.sensor)}" placeholder="38"></label>
+        </div>
         <div class="stack"><span class="small muted" id="stLabel">E85 station</span>
           <div class="seg" role="group" aria-labelledby="stLabel">
             <button type="button" data-act="which" data-w="primary" aria-pressed="${S.pump.which === "primary"}">${s.primaryE85 ? esc(s.primaryE85) : "Choose primary station"}</button>
@@ -412,99 +293,13 @@
           </div>
           ${S.pump.which === "other" ? `<div class="row"><button type="button" class="link" data-act="pickOther">${S.pump.other ? "Change station" : "Choose the station"}</button>${S.pump.other ? `<button type="button" class="link" data-act="pumpRemove">Remove</button>` : ""}</div>` : ""}
           ${unmatchedHtml(s)}</div>
-        ${amountHtml()}
         <p class="small muted">Gas: ${esc(s.primaryGas || "your gas station")} · ${s.ethanolFree ? "ethanol-free " : ""}${s.gasGrade} octane (E${C.gasEthanol(s)})</p>
       </section>
       <div id="pumpSuggest">${suggestHtml()}</div>
       <section class="dark readout" id="readout" aria-live="polite"></section>
       <div id="planWarn" class="gap"></div>
-      ${planButtons()}`;
+      <button class="btn primary full" id="logPlan" data-act="logPlan" disabled>Log this fill</button>`;
   }
-  // ---------- pump plan with no account ----------
-  // Anyone can run the plan: the season's E85 (or a strength they know) and their own tune limit and gas, kept on this
-  // phone. Nothing is sent anywhere. Signing in adds saving and the learning.
-  const GUEST = { target: 40, tuneLimit: 50, gasGrade: 93, ethanolFree: false, e85Known: "", priceE85: "", priceGas: "" };
-  function guestPrefs() { try { return { ...GUEST, ...JSON.parse(store.get(NK + "guest") || "{}") }; } catch { return { ...GUEST }; } }
-  const guestSettings = (g) => C.withDefaults({ target: g.target, tuneLimit: g.tuneLimit, gasGrade: g.gasGrade, ethanolFree: !!g.ethanolFree });
-  function saveGuest(patch) { const g = { ...guestPrefs(), ...patch }; store.set(NK + "guest", JSON.stringify(g)); S.settings = guestSettings(g); return g; }
-  function startGuest() {
-    const g = guestPrefs();
-    S.guest = true; S.view = "pump"; S.big = false; S.settings = guestSettings(g); S.car = null; S.myStations = []; S.stations = [];
-    S.pump = { ...S.pump, which: "primary", other: null, priceE85: g.priceE85, priceGas: g.priceGas };
-  }
-  function guestAssumption() {
-    const k = num(guestPrefs().e85Known);
-    if (k !== null && k >= 40 && k <= 100) return { value: k, sd: 3, source: "typed", why: "the strength you entered", last: null, switch: null };
-    return C.e85Assumption({ which: "primary", settings: {}, today: today() });
-  }
-  function vGuest() {
-    const s = S.settings, g = guestPrefs(), as = guestAssumption();
-    const seg = (key, opts, label) => `<div class="seg" role="group" aria-label="${label}">${opts.map(([v, l]) => `<button type="button" data-act="gset" data-k="${key}" data-v="${v}" aria-pressed="${String(g[key]) === String(v)}">${l}</button>`).join("")}</div>`;
-    const summary = `Tune limit E${s.tuneLimit} · ${s.ethanolFree ? "ethanol-free " : ""}${s.gasGrade} octane · E85 at E${Math.round(as.value)}`;
-    const back = S.user && S.loadFailed ? `<button type="button" class="link" data-act="retryLoad">Try loading your account again</button>` : `<button type="button" class="link" data-act="guestExit">Sign in</button>`;
-    return `<header class="head"><div class="stack"><span class="eyebrow">GR Fuel Log · no account</span><h1>Pump plan</h1></div>
-        ${stepperHtml(s)}</header>
-      <section class="card">
-        ${readingsHtml()}
-        ${amountHtml()}
-      </section>
-      <details class="card" id="guestCar" ${S.guestOpen ? "open" : ""}><summary><b>Your car</b><span class="small muted">${esc(summary)}</span></summary>
-        <div class="stack"><b>Your tune's ethanol limit</b>${seg("tuneLimit", C.TUNE_LIMITS.map((v) => [v, "E" + v]), "Tune limit")}
-          <span class="small muted">The blend where your tune sets a code. Plans keep the high end of the likely range under it. Not sure? Use E50.</span></div>
-        <div class="stack"><b>Gas you mix with</b>${seg("gasGrade", C.GRADES.map((v) => [v, v]), "Gas grade")}</div>
-        <label class="check" for="g-e0"><input id="g-e0" type="checkbox" data-gchk="ethanolFree" ${g.ethanolFree ? "checked" : ""}>Ethanol-free gas (E0)</label>
-        <label class="field" for="g-e85">E85 strength, if you know it (%)<input id="g-e85" type="number" inputmode="decimal" min="40" max="100" data-g="e85Known" value="${esc(g.e85Known)}" placeholder="E${C.seasonalDefault(today())}, the ${C.seasonalDefault(today()) === 85 ? "summer" : "winter"} default"></label>
-        <span class="small muted">Pump E85 runs from about E51 to E83 by season and station. A test kit or the sensor change after a fill tells you yours. Members' accounts learn it on their own.</span>
-      </details>
-      <section class="dark readout" id="readout" aria-live="polite"></section>
-      <div id="planWarn" class="gap"></div>
-      ${planButtons()}
-      <section class="card"><h2>Save your fills</h2>
-        <p class="small">With a free account the app logs each fill, measures your stations' real E85 and learns your car's fuel left, so the plan gets tighter every fill. Nothing here is saved or sent until you sign in.</p>
-        <div class="row">${back}</div></section>
-      <p class="small muted">${esc(DISCLAIMER)}</p>`;
-  }
-  // Shown when a member's account can't load (no signal on first open). The plan still works without it.
-  function vLoadFailed() {
-    return `<div class="stack"><span class="wordmark">GR FUEL LOG</span></div>
-      <div class="card" style="color: var(--ink)">
-        <h1>Can't reach the app's server</h1>
-        <p>Check your signal, then try again. The pump plan works without a connection, using the season's E85 strength.</p>
-        <div class="row"><button class="btn primary" data-act="tryPlan">Open the pump plan</button><button class="btn" data-act="retryLoad">Try again</button></div>
-      </div><p></p><p class="fine">${DISCLAIMER}</p>`;
-  }
-  // ---------- pump screen ----------
-  // Big type for standing at the pump: what to pump, in order, and what it costs. The screen stays on while it's open.
-  const bigLine = (k, v, sub) => `<div class="bigline"><span class="bk">${esc(k)}</span><span class="bv">${esc(v)}</span>${sub ? `<span class="bs">${esc(sub)}</span>` : ""}</div>`;
-  function vBig() {
-    let rows = "";
-    if (!isGuest() && onePump()) {
-      const e = S.form ? fillEstimate() : null;
-      rows = e ? bigLine("To fill", `~${e.gal.toFixed(1)} gal`, e.cost !== null ? `about ${money(e.cost)}` : "") : `<p class="bk">Enter miles to empty first.</p>`;
-    } else {
-      const { p, prices } = currentPlan(), s = S.settings, cost = (gal, pr) => (pr && gal > 0 ? `about ${money(gal * pr.value)}` : "");
-      if (!p) rows = `<p class="bk">Enter miles to empty and the flex sensor reading first.</p>`;
-      else if (p.overCap) rows = bigLine("Don't fill yet", `~E${Math.round(p.predicted)}`, p.burnTo !== null ? `Burn down to about ${p.burnTo} miles to empty` : "Burn this tank down further");
-      else {
-        let n = 0;
-        if (p.e85gal > 0) rows += bigLine(`${++n} · E85`, `${p.e85gal.toFixed(1)} gal`, cost(p.e85gal, prices.e85));
-        rows += bigLine(`${++n} · ${s.gasGrade} octane`, p.partial ? `${p.gas.toFixed(1)} gal` : "Fill to full", p.partial ? cost(p.gas, prices.gas) : [`~${p.gas.toFixed(1)} gal`, cost(p.gas, prices.gas)].filter(Boolean).join(" · "));
-        rows += bigLine("Lands at", `~E${Math.round(p.predicted)}`, `likely E${Math.round(p.lo)} to E${Math.round(p.hi)}`);
-        if (p.cost !== undefined) rows += `<p class="bs">${p.capped ? `A full tank is about ${money(p.cost)}` : `About ${money(p.cost)} in all`}</p>`;
-      }
-    }
-    return `<div class="bigview"><div class="row" style="align-items:center"><span class="eyebrow">Pump screen</span><span class="grow"></span><button type="button" class="btn" data-act="bigClose">Close</button></div>
-      ${rows}<p class="small soft" id="wakeNote">${S.wake ? "The screen stays on while this is open." : "Keep this open while you pump."}</p></div>`;
-  }
-  async function keepAwake(on) {
-    try {
-      if (on && "wakeLock" in navigator) { if (!S.wake) { S.wake = await navigator.wakeLock.request("screen"); S.wake.addEventListener("release", () => { S.wake = null; }); } }
-      else if (!on && S.wake) { const w = S.wake; S.wake = null; await w.release(); }
-    } catch { S.wake = null; }
-    const n = $("#wakeNote"); if (n) n.textContent = S.wake ? "The screen stays on while this is open." : "Keep this open while you pump.";
-  }
-  // A phone drops the wake lock when the app goes to the background; take it again on return.
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && S.big) keepAwake(true); });
   // The app learns from the sensor reading after a fill, once the gauge settles. Ask for it on the pump screen.
   function pendingAfter() {
     const f = S.fills[S.fills.length - 1];
@@ -521,70 +316,50 @@
     const f = pendingAfter(), el = $("#afterNow"), v = el ? num(el.value) : null;
     if (!f) return;
     if (v === null || v < 0 || v > 100) { toast("Enter the sensor reading, from 0 to 100."); return; }
-    const waiting = queue().some((x) => x.op === "insert" && x.row.id === f.id);
-    const { error } = S.offline || S.offlineAuth || waiting ? { error: { message: "offline" } } : await sb.from("fills").update({ sensor_after: v }).eq("id", f.id);
-    if (error && netErr(error)) { enqueue({ op: "update", id: f.id, row: { sensor_after: v } }); S.pump.sensor = String(v); toast("Saved on this phone. It uploads when you're back online."); render(); return; }
-    if (error) { toast("Couldn't save. Check your connection and try again."); return; }
+    const { error } = await sb.from("fills").update({ sensor_after: v }).eq("id", f.id);
+    if (error) { toast(S.offline ? "You're offline. Save again once you have a signal." : "Couldn't save. Check your connection and try again."); return; }
     S.pump.sensor = String(v); S.flash = "Reading saved.";
     await reloadFills(); refreshLearning(); render();
   }
   function currentPlan() {
     const s = S.settings, dte = num(S.pump.dte), sensor = num(S.pump.sensor);
-    const as = isGuest() ? guestAssumption() : C.e85Assumption({ which: S.pump.which, other: S.pump.other, settings: s, myStations: S.myStations, stations: S.stations, car: S.car, today: today() });
-    const prices = planPrices();
-    if (dte === null || sensor === null || dte < 0 || sensor < 0 || sensor > 100) return { as, p: null, prices, need: "" };
-    const args = { dte, sensor, target: s.target, tuneLimit: s.tuneLimit, e85: as.value, e85Sd: as.sd, gasEth: C.gasEthanol(s), car: isGuest() ? null : S.car, tank: V.tank(carModel()), gasOnly: !!S.pump.gasOnly };
-    const amt = num(S.pump.amount);
-    let p = null, need = "";
-    if (S.pump.mode === "gal") { if (amt > 0) p = C.plan({ ...args, add: amt }); else need = "Enter the gallons you're adding."; }
-    else if (S.pump.mode === "usd") {
-      if (!(amt > 0)) need = "Enter the dollars you're spending.";
-      else { p = C.planForDollars(args, amt, { e85: prices.e85 && prices.e85.value, gas: prices.gas && prices.gas.value }); if (!p) need = S.pump.gasOnly ? "Add the gas price to plan by dollars." : "Add both pump prices to plan by dollars."; }
-    } else p = C.plan(args);
-    return { as, p, dte, sensor, prices, need };
+    const as = C.e85Assumption({ which: S.pump.which, other: S.pump.other, settings: s, myStations: S.myStations, stations: S.stations, car: S.car, today: today() });
+    if (dte === null || sensor === null || dte < 0 || sensor < 0 || sensor > 100) return { as, p: null };
+    const p = C.plan({ dte, sensor, target: s.target, tuneLimit: s.tuneLimit, e85: as.value, e85Sd: as.sd, gasEth: C.gasEthanol(s), car: S.car, tank: V.tank(carModel()) });
+    return { as, p, dte, sensor };
   }
   function renderReadout() {
     const el = $("#readout"); if (!el) return;
-    const s = S.settings, { as, p, sensor, prices, need } = currentPlan();
+    const s = S.settings, { as, p, sensor } = currentPlan();
     const pct = (v) => ((Math.min(85, Math.max(20, v)) - 20) / 65 * 100).toFixed(2) + "%";
     const ticks = [20, 30, 40, 50, 60, 70, 80].map((v) => `<span class="tick" style="left:${pct(v)}">E${v}</span>`).join("");
-    const strip = `<div class="strip" aria-hidden="true"><div class="track"></div><div class="band" style="left:${pct(s.target - 3)};width:calc(${pct(s.target + 3)} - ${pct(s.target - 3)})"></div><div class="limit" style="left:${pct(s.tuneLimit)}"></div>${p ? `<div class="range-bar" style="left:${pct(p.lo)};width:calc(${pct(p.hi)} - ${pct(p.lo)})"></div><div class="mark" style="left:${pct(p.predicted)}"></div>` : ""}${ticks}</div>`;
+    const strip = `<div class="strip" aria-hidden="true"><div class="track"></div><div class="band" style="left:${pct(s.target - 3)};width:calc(${pct(s.target + 3)} - ${pct(s.target - 3)})"></div><div class="limit" style="left:${pct(s.tuneLimit)}"></div>${p ? `<div class="mark" style="left:${pct(p.predicted)}"></div>` : ""}${ticks}</div>`;
     const gasLabel = `${s.gasGrade} octane`;
     const last = as.last ? ` Last measured E${Math.round(as.last.value)} on ${fmtShort(as.last.date)}.` : "";
-    const biasNote = S.car && !isGuest() && S.car.bias_basis > 0 && Math.abs(S.car.bias) >= 0.5 ? ` Your sensor's ${S.car.bias > 0 ? "+" : ""}${Number(S.car.bias).toFixed(1)} offset is corrected.` : "";
-    const usd = (gal, pr) => (pr && gal > 0 ? `<span class="usd">about ${money(gal * pr.value)}</span>` : "");
-    const val = (v, extra) => `<span class="stack" style="justify-items:end;gap:2px">${v}${extra || ""}</span>`;
+    const biasNote = S.car && S.car.bias_basis > 0 && Math.abs(S.car.bias) >= 0.5 ? ` Your sensor's ${S.car.bias > 0 ? "+" : ""}${Number(S.car.bias).toFixed(1)} offset is corrected.` : "";
     const warn = [];
-    let e85Txt = "— gal", gasTxt = p && p.partial ? "— gal" : "fill to full", landTxt = "E—", rangeTxt = "", e85Usd = "", gasUsd = "", head = "";
+    let e85Txt = "— gal", gasTxt = "fill to full", landTxt = "E—", rangeTxt = "";
     if (p) {
-      const pred = Math.round(p.predicted), hi = Math.round(p.hi);
       if (sensor >= s.tuneLimit) warn.push(["bad", `The tank reads E${sensor} right now, at or past your tune's E${s.tuneLimit} limit. The plan below brings it back down.`]);
-      if (p.overCap) {
-        e85Txt = "0 gal"; gasTxt = "don't fill yet"; landTxt = "E" + pred;
-        warn.push(["bad", `Even ${p.partial ? "that much" : "a full tank of"} gas lands at about E${pred}, likely up to E${hi}: too close to your tune's E${s.tuneLimit} limit. ${p.burnTo !== null ? `Burn this tank down to about ${p.burnTo} miles to empty, then re-run.` : "Burn this tank down further and re-run."}`]);
+      if (p.clamped === "zero" && p.overCap) {
+        e85Txt = "0 gal"; gasTxt = "don't fill yet"; landTxt = "E" + Math.round(p.predicted);
+        warn.push(["bad", `Even a full tank of gas lands at about E${Math.round(p.predicted)}, within 2 points of your tune's E${s.tuneLimit} limit. Burn this tank down further and re-run.`]);
       } else {
-        e85Txt = p.e85gal.toFixed(1) + " gal"; e85Usd = usd(p.e85gal, prices.e85);
-        gasTxt = p.partial ? `${p.gas.toFixed(1)} gal` : `fill to full (~${p.gas.toFixed(1)} gal)`; gasUsd = usd(p.gas, prices.gas);
-        landTxt = "~E" + pred; rangeTxt = `likely E${Math.round(p.lo)} to E${hi}`;
-        if (p.trimmedFrom !== null) warn.push(["warn", p.e85gal > 0 ? `Trimmed from ${p.trimmedFrom.toFixed(1)} to ${p.e85gal.toFixed(1)} gal of E85, so even the high end of the range stays under your tune's E${s.tuneLimit} limit. It lands a little under E${s.target}.`
-          : `Skip E85 this fill: with any E85, the high end of the range could reach your tune's E${s.tuneLimit} limit. Gas alone lands at about E${pred}.`]);
-        else if (p.clamped === "zero") warn.push(["warn", `The tank is already rich, so skip E85 this fill. Gas alone lands at about E${pred}.`]);
-        if (p.clamped === "full") warn.push(["warn", `All E85 still can't reach E${s.target} ${p.partial ? "with that much" : "this fill"}: the pump's E85 is running about E${Math.round(as.value)}. It lands at about E${pred}.${p.reachAt !== null ? ` To reach E${s.target}, fill at about ${p.reachAt} miles to empty or lower.` : ""}`]);
-        if (p.gasOnly) warn.push(["info", `Gas only: this fill lands at about E${pred}.`]);
-        if (p.cost !== undefined) head = p.capped ? `A full tank costs about ${money(p.cost)}, under your ${money(p.dollars)}.` : `${p.add.toFixed(1)} gal in all, about ${money(p.cost)}.`;
-        else if (p.partial) head = `${p.add.toFixed(1)} gal in all${prices.gas && (prices.e85 || !p.e85gal) ? `, about ${money(p.e85gal * (prices.e85 ? prices.e85.value : 0) + p.gas * prices.gas.value)}` : ""}.`;
+        e85Txt = p.e85gal.toFixed(1) + " gal"; gasTxt = `fill to full (~${p.gas.toFixed(1)} gal)`; landTxt = "~E" + Math.round(p.predicted);
+        rangeTxt = `likely E${Math.round(p.lo)} to E${Math.round(p.hi)}`;
+        if (p.clamped === "zero") warn.push(["warn", `The tank is already rich, so skip E85 this fill. Gas alone lands at about E${Math.round(p.predicted)}.`]);
+        if (p.clamped === "full") warn.push(["warn", `All E85 still can't reach E${s.target} this fill: the pump's E85 is running about E${Math.round(as.value)}. It lands at about E${Math.round(p.predicted)}.`]);
       }
       if (as.last && Math.abs(as.last.value - as.value) >= 8) warn.push(["warn", `Your last fill here measured E${Math.round(as.last.value)}, ${Math.round(Math.abs(as.last.value - as.value))} points off what this plan assumes. The station may have switched blends, so check the sensor after this fill.`]);
     }
     el.classList.toggle("idle", !p);
-    el.innerHTML = `${head ? `<p class="small soft">${esc(head)}</p>` : ""}<div class="line"><span class="k">E85</span>${val(`<span class="v">${e85Txt}</span>`, e85Usd)}</div>
-      <div class="line"><span class="k">${esc(gasLabel)}</span>${val(`<span class="v mid">${gasTxt}</span>`, gasUsd)}</div>
-      <div class="line"><span class="k">Lands at</span>${val(`<span class="v mid">${landTxt}</span>`, `<span class="range">${rangeTxt}</span>`)}</div>
+    el.innerHTML = `<div class="line"><span class="k">E85</span><span class="v">${e85Txt}</span></div>
+      <div class="line"><span class="k">${esc(gasLabel)}</span><span class="v mid">${gasTxt}</span></div>
+      <div class="line"><span class="k">Lands at</span><span class="stack" style="justify-items:end"><span class="v mid">${landTxt}</span><span class="range">${rangeTxt}</span></span></div>
       ${strip}
-      <p class="small soft">${p ? "" : esc(need || "Enter DTE and the flex sensor reading.") + " "}E85 assumed at E${Math.round(as.value)} ±${Math.max(1, Math.round(as.sd))} (${esc(as.why)}).${last}${biasNote}${p ? ` About ${p.R.toFixed(1)} gal left in the tank.` : ""} The shaded bar is the likely range; the red line is your tune's E${s.tuneLimit} limit.</p>`;
+      <p class="small soft">${p ? "" : "Enter DTE and the flex sensor reading. "}E85 assumed at E${Math.round(as.value)} ±${Math.max(1, Math.round(as.sd))} (${esc(as.why)}).${last}${biasNote}${p ? ` About ${p.R.toFixed(1)} gal left in the tank.` : ""} Red line: your tune's E${s.tuneLimit} limit.</p>`;
     $("#planWarn").innerHTML = warn.map(([k, t]) => `<div class="banner ${k}">${esc(t)}</div>`).join("");
-    const btn = $("#logPlan"); if (btn) btn.disabled = !p || p.overCap;
-    const big = $("#bigBtn"); if (big) big.disabled = !p;
+    const btn = $("#logPlan"); if (btn) btn.disabled = !p || (p.clamped === "zero" && p.overCap);
   }
 
   // Primary stations typed in before the shared station list existed. Matching them links your fills to what
@@ -636,10 +411,8 @@
     const f = { id: null, date: today(), odometer: "", dte: "", sensor_before: "", sensor_after: "", full: true, notes: "", target: s.target, plan: null, stops: [blankStop("e85"), blankStop("gas")], confirmDelete: false, error: "" };
     if (fromPlan) {
       const { as, p, dte, sensor } = currentPlan();
-      if (p) { f.dte = String(dte); f.sensor_before = String(sensor); f.plan = { e85: p.e85gal, predicted: C.r1(p.predicted), e85Assumed: Math.round(as.value), ...(p.partial ? { gas: C.r1(p.gas) } : {}) };
-        f.stops[0].note = p.e85gal > 0 ? `Plan: ${p.e85gal.toFixed(1)} gal of E85, then ${p.partial ? `${p.gas.toFixed(1)} gal of gas` : "fill to full with gas"}.` : `Plan: gas only, ${p.partial ? `${p.gas.toFixed(1)} gal` : "fill to full"}.`;
-        f.planGal = { e85: p.e85gal.toFixed(1), gas: (p.partial ? "" : "~") + p.gas.toFixed(1) }; f.full = !p.partial;
-        if (!(p.e85gal > 0)) f.stops = [blankStop("gas")]; }
+      if (p) { f.dte = String(dte); f.sensor_before = String(sensor); f.plan = { e85: p.e85gal, predicted: C.r1(p.predicted), e85Assumed: Math.round(as.value) }; f.stops[0].note = `Plan: ${p.e85gal.toFixed(1)} gal of E85, then fill to full with gas.`;
+        f.planGal = { e85: p.e85gal.toFixed(1), gas: "~" + p.gas.toFixed(1) }; }
       if (S.pump.which === "other") { f.stops[0].station = S.pump.other ? S.pump.other.name : ""; f.stops[0].station_id = S.pump.other ? S.pump.other.id : ""; f.stops[0].auto = false; }
     }
     if (onePump()) { f.one = true; f.target = null; f.stops = [blankStop("e85")]; }
@@ -737,8 +510,7 @@
           ${(() => { const h = odoHint(); return `<p id="f-odo-hint" class="small ${h.warn ? "note-warn" : "muted"}" aria-live="polite">${esc(h.text)}</p>`; })()}
           <label class="field" for="f-date">Date<input id="f-date" type="date" data-f="date" value="${esc(f.date)}" required></label>
         </section>
-        ${home ? `<section class="dark readout${fillEstimate() ? "" : " idle"}" id="fillEst" aria-live="polite">${fillEstHtml()}</section>
-          <button type="button" class="btn dark full" data-act="bigOpen">Pump screen</button>` : ""}
+        ${home ? `<section class="dark readout${fillEstimate() ? "" : " idle"}" id="fillEst" aria-live="polite">${fillEstHtml()}</section>` : ""}
         <section class="card">
           <div class="head"><h2>At the pump</h2><span class="small muted">${S.settings.receiptMode === "off" ? "" : "Photos are read, then discarded"}</span></div>
           <div id="stops" class="gap">${f.stops.map(stopHtml).join("")}</div>
@@ -875,15 +647,7 @@
     for (const [k, label] of [["sensor_before", "The before reading"], ["sensor_after", "The after reading"]]) { const v = num(f[k]); if (v !== null && (v < 0 || v > 100)) return fail(`${label} must be between 0 and 100.`); }
     const row = { date: f.date, odometer: odo, dte: num(f.dte), sensor_before: num(f.sensor_before), sensor_after: num(f.sensor_after), full: !!f.full,
       target: num(f.target), stops, plan: f.plan, notes: String(f.notes || "").trim() || null };
-    if (!f.id) row.id = crypto.randomUUID ? crypto.randomUUID() : null; // its own id, so a retry can't save it twice
-    if (!row.id) delete row.id;
-    const waiting = f.id && queue().some((x) => x.op === "insert" && x.row.id === f.id);
-    const res = S.offline || S.offlineAuth || waiting ? { error: { message: "offline" } } : f.id ? await sb.from("fills").update(row).eq("id", f.id) : await sb.from("fills").insert(row);
-    if (res.error && netErr(res.error) && !inPreview() && (row.id || f.id)) {
-      enqueue(f.id ? { op: "update", id: f.id, row } : { op: "insert", row });
-      S.form = null; toast(waiting ? "Saved on this phone. It uploads when you're back online." : "No connection, so it's saved on this phone. It uploads when you're back online.");
-      go("history"); return;
-    }
+    const res = f.id ? await sb.from("fills").update(row).eq("id", f.id) : await sb.from("fills").insert(row);
     if (res.error) return fail(S.offline ? "You're offline. Save again once you have a signal." : "Couldn't save. Check your connection and try again.");
     // Saved: this replaces a "Station set · Undo" note for one of the form's stops, which has nothing left to undo.
     S.form = null; toast(f.id ? "Fill updated." : "Fill saved.");
@@ -1028,7 +792,7 @@
       </section>
       <p class="small muted">Tap a fill to edit or delete it.</p>
       <section class="card list">${[...rows].reverse().map((r) => `<button type="button" class="item" data-act="editFill" data-id="${esc(r.f.id)}">
-          <span class="t">${fmtDate(r.f.date)}${r.f._queued ? ` <span class="chip queued">Waiting to upload</span>` : ""}</span><span class="r"><span class="chip ${r.band}">${r.blend === null ? "no reading" : `E${C.r1(r.blend)} · ${label[r.band]}`}</span></span>
+          <span class="t">${fmtDate(r.f.date)}</span><span class="r"><span class="chip ${r.band}">${r.blend === null ? "no reading" : `E${C.r1(r.blend)} · ${label[r.band]}`}</span></span>
           <span class="d num">${num(r.f.odometer) === null ? "Odometer not recorded" : miles(r.f.odometer) + " mi"} · ${r.t.e85 ? r.t.e85.toFixed(2) + " E85" : ""}${r.t.gas ? " + " + r.t.gas.toFixed(2) + " gas" : ""}${r.t.other ? " + " + r.t.other.toFixed(2) + " other" : ""}</span>
           <span class="d r num">${money(r.t.cost)}${r.cpm ? " · $" + r.cpm.toFixed(3) + "/mi" : ""}</span></button>`).join("")}</section>`;
   }
@@ -1064,7 +828,7 @@
       </section>
       <p class="small muted">Tap a fill to edit or delete it. Each fill's cost per mile and mpg show once the next fill is in.</p>
       <section class="card list">${rows.map((r, i) => [r, tank[i]]).reverse().map(([r, tk]) => { const fu = fuelOf(r); return `<button type="button" class="item" data-act="editFill" data-id="${esc(r.f.id)}">
-          <span class="t">${fmtDate(r.f.date)}${r.f._queued ? ` <span class="chip queued">Waiting to upload</span>` : ""}</span><span class="r"><span class="chip ${fu.cls}">${esc(fu.chip)}</span></span>
+          <span class="t">${fmtDate(r.f.date)}</span><span class="r"><span class="chip ${fu.cls}">${esc(fu.chip)}</span></span>
           <span class="d num">${num(r.f.odometer) === null ? "Odometer not recorded" : miles(r.f.odometer) + " mi"} · ${fu.what ? `${r.t.gallons.toFixed(2)} gal ${fu.what}` : [r.t.e85 && `${r.t.e85.toFixed(2)} E85`, r.t.gas && `${r.t.gas.toFixed(2)} gas`, r.t.other && `${r.t.other.toFixed(2)} other`].filter(Boolean).join(" + ")}${tk ? ` · ${tk.mpg.toFixed(1)} mpg` : ""}</span>
           <span class="d r num">${money(r.t.cost)}${tk && tk.cpm !== null ? " · $" + tk.cpm.toFixed(3) + "/mi" : ""}</span></button>`; }).join("")}</section>`;
   }
@@ -1290,7 +1054,7 @@
     if (P) return vAboutPartner(stations);
     return `<h1>About and disclaimer</h1>
       <section class="card"><h2>About</h2><p>GR Fuel Log is a free app for GR Corolla owners running E85: blend math at the pump, a fill log that learns your E85, and numbers from other owners.</p>
-        <p><b>Version ${APP_VERSION}</b> <span class="muted">· ${esc(CHANNEL)} · updated ${fmtDate(APP_DATE)}</span></p>
+        <p><b>Version ${APP_VERSION}</b> <span class="muted">· updated ${fmtDate(APP_DATE)}</span></p>
         <p class="small muted">E85 station lists: U.S. DOE Alternative Fuels Data Center and <a href="https://e85prices.com" target="_blank" rel="noopener">E85prices.com</a> (Renewable Fuels Association). Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors. ZIP code and town locations: <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0).</p></section>
       ${stations}
       <section class="card"><h2>Disclaimer</h2><p>Not affiliated with Toyota, the U.S. DOE or the Renewable Fuels Association. Blend plans are estimates, so check your flex-fuel sensor after every fill. Station info can be out of date. Use at your own risk.</p></section>`;
@@ -1316,7 +1080,7 @@
       </section>`;
     return `<h1>About and contact</h1>${contact}
       <section class="card"><h2>About this app</h2><p>${esc(P.tagline)}</p>
-        <p><b>Version ${APP_VERSION}</b> <span class="muted">· ${esc(CHANNEL)} · updated ${fmtDate(APP_DATE)}</span></p>
+        <p><b>Version ${APP_VERSION}</b> <span class="muted">· updated ${fmtDate(APP_DATE)}</span></p>
         <p class="small"><b>${esc(P.poweredBy)}.</b> ${esc(P.concept)}</p>
         <p class="small muted">E85 station lists: U.S. DOE Alternative Fuels Data Center and <a href="https://e85prices.com" target="_blank" rel="noopener">E85prices.com</a> (Renewable Fuels Association). Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors. ZIP code and town locations: <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0).</p></section>
       ${stations}
@@ -1369,8 +1133,7 @@
   function vCar(first) {
     const st = S.settings;
     const f = S.carForm || (S.carForm = { ...st, model: carModel(), year: st.year ? String(st.year) : "", trans: st.trans || "", tuneLimit: st.tuneLimitNotSure ? "50ns" : st.tuneLimit, handle: S.profile.handle || "",
-      receiptOn: st.receiptMode !== "off", pkg: st.pkg || "", pumps: st.pumps || (first ? (P ? P.defaultPumps || "one" : "") : "two"), forumName: st.forumName || "", instagram: st.instagram || "", error: "",
-      share: first && !P ? null : st.share });
+      receiptOn: st.receiptMode !== "off", pkg: st.pkg || "", pumps: st.pumps || (first ? (P && P.defaultPumps) || "one" : "two"), forumName: st.forumName || "", instagram: st.instagram || "", error: "" });
     const seg = (key, opts, label) => `<div class="seg" role="group" aria-label="${label}">${opts.map(([v, l]) => `<button type="button" data-act="set" data-k="${key}" data-v="${v}" aria-pressed="${String(f[key]) === String(v)}">${l}</button>`).join("")}</div>`;
     const mx = C.maxTarget({ tuneLimit: Number(String(f.tuneLimit).replace("ns", "")) });
     const pickField = (label, key, kind, id) => `<div class="field"><span id="${id}-l">${label}</span><button type="button" id="${id}" class="pickbtn" data-act="pickPrimary" data-p="${kind}" aria-labelledby="${id}-l ${id}"><span class="stack" style="gap:2px;min-width:0">${f[key] ? esc(f[key]) : `<span class="muted">Choose station</span>`}${f[key] && !f[key + "Id"] ? `<span class="small muted">Not matched to the shared list yet. Tap to match it.</span>` : ""}</span>${icon("chevron", 18)}</button>${f[key] && !first ? `<button type="button" class="link" data-act="clearPrimary" data-k="${key}" style="justify-self:start">Remove</button>` : ""}</div>`;
@@ -1388,20 +1151,12 @@
           <div class="head"><span class="stack"><b>Target blend</b><span class="small muted">E30 to E${mx}</span></span>
             <div class="stepper" role="group" aria-label="Target blend"><button type="button" data-act="carTarget" data-d="-1" aria-label="Lower target">−</button><span>E${f.target}</span><button type="button" data-act="carTarget" data-d="1" aria-label="Raise target">+</button></div></div>
           <div class="stack"><b>Your tune's ethanol limit</b>${seg("tuneLimit", [...C.TUNE_LIMITS.map((v) => [v, "E" + v]), ["50ns", "Not sure"]], "Tune limit")}
-            <span class="small muted">The blend where your tune sets a code. Plans keep the high end of the likely range under it, and the middle at least 2 points under. Not sure uses E50, the safest choice.</span></div>
+            <span class="small muted">The blend where your tune sets a code. Plans never land within 2 points of it. Not sure uses E50, the safest choice.</span></div>
         </section>`;
-    // Two plain answers, each saying what the app then does. Nothing is picked for a new owner.
-    const choice = (key, v, title, desc) => `<button type="button" class="choice" data-act="set" data-k="${key}" data-v="${v}" aria-pressed="${String(f[key]) === String(v)}"><b>${title}</b><span>${desc}</span></button>`;
     const pumps = `<section class="card"><h2>How you fill up</h2>
-          <div class="stack" role="group" aria-labelledby="pumpsQ"><b id="pumpsQ">When you fill up, do you mix E85 and gas?</b>
-            ${choice("pumps", "two", "Yes, I mix them", "E85 from one pump, then gas from another, to hit a blend like E40. The app works out the gallons of each.")}
-            ${choice("pumps", "one", "No, one fuel per fill", "E85 when you can get it, or gas. Your car adapts on its own, like factory flex fuel. The app logs miles to empty and gallons.")}</div>
-        </section>`;
-    const shareQ = `<section class="card"><h2>Community</h2>
-          <div class="stack" role="group" aria-labelledby="shareQ"><b id="shareQ">Share your fills with other owners?</b>
-            ${choice("share", "yes", "Yes, share them", "Your fills help everyone's plans: members' stations get measured faster.")}
-            ${choice("share", "no", "No, keep them private", "Your plans still use what other members share.")}
-            <span class="small muted">Shared: month, station, blend, E85 strength, mpg, cost per mile and pump prices. Never shared: dates, odometer, notes, receipts, addresses or your email. You can change this later.</span></div>
+          <div class="stack"><b>Do you mix E85 and gas at the pump?</b>${seg("pumps", [["one", "No, one pump"], ["two", "Yes, two pumps"]], "Do you mix E85 and gas at the pump?")}
+            <span class="small muted">${f.pumps === "two" ? "Two pumps: the app works out how much E85 and gas to pump to hit your target blend."
+              : "One pump: you fill with E85, or gas when there's no E85, and your car adapts on its own, like OE flex fuel. You log miles to empty and gallons."}</span></div>
         </section>`;
     const blendIf = f.pumps === "two" ? blend : "";
     const profile = P && P.profile ? `<section class="card"><h2>You <span class="small muted" style="text-transform:none;letter-spacing:0">· optional</span></h2>
@@ -1412,9 +1167,9 @@
     // First time: only what the pump plan needs. Everything else has a sensible default and lives in settings.
     if (first) return `<div class="stack"><h1>Set up your car</h1><p class="muted">A few answers so the app fits your car. You can change any of it later.</p></div>
       <form class="gap" data-form="saveCar" novalidate>
-        ${P ? car + pumps : pumps + car}${blendIf}
+        ${car}${pumps}${blendIf}
         <section class="card"><h2>E85</h2>${pickField("Where you usually buy E85", "primaryE85", "e85", "c-e85")}</section>
-        ${P ? "" : shareQ}${profile}${err}
+        ${profile}${err}
         <button class="btn primary full" type="submit">Save and start</button>
       </form>`;
     return `<div class="stack"><h1>Your car</h1><p class="muted">Change any of it here.</p></div>
@@ -1437,15 +1192,9 @@
           <label class="field" for="c-handle">Handle (only the admin sees it)<input id="c-handle" type="text" maxlength="40" data-c="handle" value="${esc(f.handle)}"></label>
         </section>
         ${profile}
-        <section class="card"><h2>Your data</h2>
-          <p class="small muted">Download what you've logged as a spreadsheet file (CSV) that opens in Excel, Numbers or Google Sheets.</p>
-          <div class="row"><button type="button" class="btn" data-act="exportFills" ${S.fills.length ? "" : "disabled"}>Download fills</button><button type="button" class="btn" data-act="exportService" ${S.svcLog.length ? "" : "disabled"}>Download service log</button></div>
-          <p class="small muted">To delete one fill, open it from History. To delete one service entry, open it from Service. Or remove everything you've logged:</p>
+        <section class="card"><h2>Your data</h2><p class="small muted">To delete one fill, open it from History. To delete one service entry, open it from Service. Or remove everything you've logged:</p>
           ${S.confirmWipe ? `<div class="confirm"><span class="grow">Delete all ${S.fills.length} fill${S.fills.length === 1 ? "" : "s"} and ${S.svcLog.length} service entr${S.svcLog.length === 1 ? "y" : "ies"} for good? This can't be undone.</span><button type="button" class="btn danger" data-act="wipeLogs">Delete all</button><button type="button" class="btn" data-act="keepLogs">Keep them</button></div>`
-            : `<button type="button" class="btn danger" data-act="askWipe" ${S.fills.length + S.svcLog.length ? "" : "disabled"}>Delete all my fills and service entries</button>`}
-          <p class="small muted">Or delete your account: your fills, service log, settings and sign-in, for good. Stations you added stay on the shared list without your name.</p>
-          ${S.confirmDelAcct ? `<div class="confirm" role="alertdialog" aria-labelledby="delQ"><span class="grow" id="delQ">Delete your account and everything in it for good? This can't be undone. Download your fills first if you want a copy.</span><button type="button" class="btn danger" data-act="deleteAccount">Delete my account</button><button type="button" class="btn" data-act="keepAccount">Keep it</button></div>`
-            : `<button type="button" class="btn danger" data-act="askDelAcct">Delete my account</button>`}</section>
+            : `<button type="button" class="btn danger" data-act="askWipe" ${S.fills.length + S.svcLog.length ? "" : "disabled"}>Delete all my fills and service entries</button>`}</section>
         ${err}
         <button class="btn primary full" type="submit">Save</button>
       </form>`;
@@ -1466,12 +1215,10 @@
     s.tuneLimitNotSure = String(f.tuneLimit) === "50ns";
     const info = V.resolve(f.model, f.year, f.trans);
     if (P && P.models && !info.car) return fail("Choose your car.");
-    if (!f.pumps) return fail("Choose how you fill up: mix E85 and gas, or one fuel per fill.");
-    if (f.share === null || f.share === undefined || f.share === "") return fail("Choose whether to share your fills with other owners.");
     if (first && !f.year) return fail("Choose your model year.");
     if (f.year && info.car && !info.trans) return fail("Choose manual or automatic.");
     s.pumps = f.pumps === "two" ? "two" : "one";
-    Object.assign(s, { year: f.year ? Number(f.year) : null, trans: (f.year && info.trans) || "", ethanolFree: !!f.ethanolFree, primaryE85: String(f.primaryE85 || "").trim(), primaryGas: String(f.primaryGas || "").trim(), share: f.share === true || f.share === "yes" });
+    Object.assign(s, { year: f.year ? Number(f.year) : null, trans: (f.year && info.trans) || "", ethanolFree: !!f.ethanolFree, primaryE85: String(f.primaryE85 || "").trim(), primaryGas: String(f.primaryGas || "").trim(), share: !!f.share });
     if (P && P.models) s.model = f.model;
     if (P && P.packages) s.pkg = f.pkg || "";
     if (P && P.profile) { s.forumName = String(f.forumName || "").trim().slice(0, 40); s.instagram = String(f.instagram || "").trim().replace(/^@+/, "").slice(0, 40); }
@@ -1491,30 +1238,6 @@
     // Saved: this replaces a "Station set · Undo" note from the form, which would otherwise cover the pump plan.
     if (S.form && !!S.form.one !== (s.pumps === "one")) S.form = null; // a form made for the other way of filling up
     S.carForm = null; S.setupDone = true; toast("Settings saved."); refreshLearning(4000); go("pump"); maybeSuggest();
-  }
-
-  // ---------- export ----------
-  const csvCell = (v) => { const t = v === null || v === undefined ? "" : String(v); return /[",\r\n]/.test(t) || /^[=+\-@]/.test(t) ? `"${(/^[=+\-@]/.test(t) ? "'" : "") + t.replace(/"/g, '""')}"` : t; };
-  const csv = (rows) => rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
-  function download(name, text) {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob(["\ufeff" + text], { type: "text/csv;charset=utf-8" })); a.download = name;
-    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
-  }
-  function exportFills() {
-    const rows = C.deriveRows(S.fills, S.settings), g2 = (x) => (x ? x.toFixed(2) : "");
-    const stopTxt = (st) => `${st.kind === "e85" ? "E85" : st.kind === "gas" ? `${st.grade || S.settings.gasGrade} octane` : st.fuelName || "Other"} ${num(st.gallons) ?? "?"} gal${num(st.price) !== null ? ` at $${Number(st.price).toFixed(3)}` : ""}${st.station ? ` (${st.station})` : ""}`;
-    const head = ["Date", "Odometer", "Miles to empty", "Sensor before (%)", "Sensor after (%)", "Blend (E)", "Target (E)", "Filled to full", "E85 gal", "Gas gal", "Other gal", "Total gal", "Total $", "Miles", "Cost per mile", "Pump stops", "Notes"];
-    const body = rows.map((r) => [r.f.date, r.f.odometer, r.f.dte, r.f.sensor_before, r.f.sensor_after, r.blend === null ? "" : C.r1(r.blend), r.f.target, r.f.full === false ? "no" : "yes",
-      g2(r.t.e85), g2(r.t.gas), g2(r.t.other), g2(r.t.gallons), r.t.cost.toFixed(2), r.miles ?? "", r.cpm ? r.cpm.toFixed(3) : "", (r.f.stops || []).map(stopTxt).join("; "), r.f.notes || ""]);
-    download(`gr-fuel-log-fills-${today()}.csv`, csv([head, ...body]));
-    toast(`Downloaded ${body.length} fill${body.length === 1 ? "" : "s"}.`);
-  }
-  function exportService() {
-    const rows = [...S.svcLog].sort((a, b) => String(a.date).localeCompare(String(b.date)));
-    const body = rows.map((o) => [o.date, o.odometer, svcBase(o.item || "oil").name || o.item || "Oil change", o.oil_type || "", o.filter_type || "", o.notes || ""]);
-    download(`gr-fuel-log-service-${today()}.csv`, csv([["Date", "Odometer", "Service", "Oil", "Filter", "Notes"], ...body]));
-    toast(`Downloaded ${body.length} service entr${body.length === 1 ? "y" : "ies"}.`);
   }
 
   // ---------- admin ----------
@@ -2001,36 +1724,7 @@
 
   // ---------- events ----------
   const ACT = {
-    target: async (el) => {
-      const s = { ...S.settings }; s.target = Math.max(30, Math.min(C.maxTarget(s), s.target + Number(el.dataset.d))); S.settings = C.withDefaults(s); $("#tgt").textContent = "E" + s.target; renderReadout();
-      if (isGuest()) { saveGuest({ target: s.target }); return; } // a guest's settings stay on this phone
-      clearTimeout(ACT._t); ACT._t = setTimeout(() => saveSettings(S.settings), 800);
-    },
-    tryPlan: () => { startGuest(); if (location.hash !== "#try") history.replaceState(null, "", "#try"); render(); window.scrollTo(0, 0); },
-    guestExit: () => { S.guest = false; S.big = false; history.replaceState(null, "", location.pathname + location.search); render(); window.scrollTo(0, 0); },
-    guestSignin: () => ACT.guestExit(),
-    gset: (el) => {
-      const k = el.dataset.k, v = Number(el.dataset.v), g = guestPrefs(), patch = { [k]: v };
-      if (k === "tuneLimit") patch.target = Math.min(g.target, C.maxTarget({ tuneLimit: v }));
-      saveGuest(patch); S.guestOpen = true; render();
-    },
-    retryLoad: async () => { if (!S.user) return; S.guest = false; S.loadFailed = false; render(); await loadAll(); S.ready = true; route(); flushQueue(); },
-    amtMode: (el) => { S.pump.mode = el.dataset.v; render(); const a = $("#amt"); if (a) a.focus(); },
-    showPrices: () => { S.pump.showPrices = true; render(); const e = $("#prE85"); if (e) e.focus(); },
-    bigOpen: () => { S.big = true; render(); window.scrollTo(0, 0); keepAwake(true); },
-    bigClose: () => { S.big = false; keepAwake(false); render(); },
-    exportFills: () => exportFills(),
-    exportService: () => exportService(),
-    askDelAcct: () => { S.confirmDelAcct = true; render(); },
-    keepAccount: () => { S.confirmDelAcct = false; render(); },
-    deleteAccount: async () => {
-      const uid = S.user.id, { error } = await sb.rpc("delete_my_account");
-      S.confirmDelAcct = false;
-      if (error) { S.carForm.error = /PGRST202|could not find|does not exist/i.test(`${error.code} ${error.message}`) ? "Deleting accounts from the app isn't switched on yet. Nothing was deleted." : "Couldn't delete your account. Check your connection and try again. Nothing was deleted."; return render(); }
-      store.del(snapKey(uid)); store.del(NK + "queue-" + uid);
-      S.signin = { ...S.signin, step: "email", email: "", code: "", error: "", note: "Your account and everything in it were deleted." };
-      await sb.auth.signOut({ scope: "local" });
-    },
+    target: async (el) => { const s = { ...S.settings }; s.target = Math.max(30, Math.min(C.maxTarget(s), s.target + Number(el.dataset.d))); S.settings = C.withDefaults(s); $("#tgt").textContent = "E" + s.target; renderReadout(); clearTimeout(ACT._t); ACT._t = setTimeout(() => saveSettings(S.settings), 800); },
     which: (el) => {
       if (el.dataset.w === "other" && !S.pump.other) return openPicker({ type: "pumpOther" }, "e85");
       if (el.dataset.w === "primary" && !S.settings.primaryE85) return openPicker({ type: "primaryNow" }, "e85");
@@ -2154,10 +1848,6 @@
     showEth: () => { S.form.showEth = true; render(); const el = $("#f-before"); if (el) el.focus(); },
     keepFill: () => { S.form.confirmDelete = false; render(); },
     deleteFill: async () => {
-      if (queue().some((x) => x.op === "insert" && x.row.id === S.form.id)) {
-        setQueue(queue().filter((x) => !(x.row && x.row.id === S.form.id) && x.id !== S.form.id));
-        S.fills = S.fills.filter((x) => x.id !== S.form.id); S.form = null; toast("Fill deleted."); return go("history");
-      }
       const gone = S.fills.find((x) => x.id === S.form.id);
       const { error } = await sb.from("fills").delete().eq("id", S.form.id); if (error) { S.form.error = "Couldn't delete. Try again."; return render(); }
       S.form = null; await reloadFills(); refreshLearning(); go("history");
@@ -2203,7 +1893,7 @@
     },
     resend: () => { S.signin.step = "email"; render(); },
     otherEmail: () => { S.signin = { ...S.signin, step: "email", email: "", code: "", error: "" }; render(); },
-    signOut: async () => { S.guest = false; S.big = false; S.offlineAuth = false; await sb.auth.signOut({ scope: "local" }); },
+    signOut: async () => { await sb.auth.signOut({ scope: "local" }); },
     previewStart: async () => { await sb.auth.signInAnonymously(); },
   };
   document.addEventListener("click", (e) => {
@@ -2218,14 +1908,7 @@
   document.addEventListener("input", (e) => {
     const el = e.target;
     if (el.type === "number" && el.value.startsWith("-")) el.value = el.value.slice(1);
-    if (el.dataset.pump) {
-      S.pump[el.dataset.pump] = el.value;
-      if (isGuest() && /^price/.test(el.dataset.pump)) saveGuest({ [el.dataset.pump]: el.value });
-      renderReadout(); return;
-    }
-    if (el.dataset.pumpchk) { S.pump[el.dataset.pumpchk] = el.checked; renderReadout(); return; }
-    if (el.dataset.g && isGuest()) { saveGuest({ [el.dataset.g]: el.value }); renderReadout(); return; }
-    if (el.dataset.gchk && isGuest()) { saveGuest({ [el.dataset.gchk]: el.checked }); S.guestOpen = true; render(); return; }
+    if (el.dataset.pump) { S.pump[el.dataset.pump] = el.value; renderReadout(); return; }
     if (el.id === "pickQ" && S.picker) { const p = S.picker; p.q = el.value; clearTimeout(p.st); if (p.q.trim().length < 3) p.search = null; renderPicker(); p.st = setTimeout(() => searchStations(p, p.q), 350); return; }
     if (el.dataset.se && S.stEdit) { S.stEdit[el.dataset.se] = el.value; const h = $("#stHints"); if (h) h.innerHTML = nameHints(S.stEdit.brand, S.stEdit.street, "stBrandFix"); return; }
     if (el.id === "pickLookup" && S.picker) { const p = S.picker; p.lq = el.value; clearTimeout(p.st); if (p.lq.trim().length < 3) p.search = null; renderPicker(); p.st = setTimeout(() => searchStations(p, p.lq), 350); return; }
@@ -2264,7 +1947,6 @@
     if (el.type === "radio" && el.dataset.c && S.carForm) { S.carForm[el.dataset.c] = el.value; return; }
     if (el.type === "checkbox" && el.dataset.c && S.carForm) { S.carForm[el.dataset.c] = el.checked; return; }
     if (el.type === "checkbox" && el.dataset.f && S.form) S.form[el.dataset.f] = el.checked;
-    if (el.dataset.pumpchk) { S.pump[el.dataset.pumpchk] = el.checked; renderReadout(); }
   });
   document.addEventListener("submit", async (e) => {
     const form = e.target.closest("[data-form]"); if (!form) return;
@@ -2295,43 +1977,25 @@
       }
     } finally { if (btn && btn.isConnected) btn.disabled = false; }
   });
-  window.addEventListener("online", () => { S.offline = false; render(); flushQueue(); });
+  window.addEventListener("online", () => { S.offline = false; render(); });
   window.addEventListener("offline", () => { S.offline = true; render(); });
 
   // ---------- start ----------
   sb.auth.onAuthStateChange((event, session) => {
     const user = session ? session.user : null;
-    // No session, but this phone still holds the sign-in and a copy of the data: the sign-in couldn't be refreshed
-    // (no signal). Open the member's own copy; the app signs in for real once the connection is back.
-    if (!user && event !== "SIGNED_OUT") { const su = storedUser(); if (su && useSnapshotFor(su)) return; }
-    const changed = (user && user.id) !== (S.user && S.user.id) || (user && S.offlineAuth);
-    S.offlineAuth = false;
+    const changed = (user && user.id) !== (S.user && S.user.id);
     S.user = user;
     if (!user) { Object.assign(S, { profile: null, fills: [], oil: [], svcLog: [], car: null, myStations: [], stations: [], form: null, oilForm: null, remForm: null, svc: null, carForm: null, admin: null, community: null }); S.ready = true; render(); return; }
     if (changed) {
       setTimeout(async () => {
         await loadAll();
         S.ready = true;
-        if (!S.loadFailed) sb.rpc("register_device", { p_device: deviceId, p_agent: navigator.userAgent.slice(0, 200) }).then(() => {}, () => {}); // rpc() only sends once awaited
-        route(); flushQueue();
+        sb.rpc("register_device", { p_device: deviceId, p_agent: navigator.userAgent.slice(0, 200) }).then(() => {}, () => {}); // rpc() only sends once awaited
+        route();
       }, 0);
     }
   });
-  sb.auth.getSession().then(({ data }) => { if (!data.session && !S.user) { S.ready = true; render(); } }, () => { if (!S.user) { S.ready = true; render(); } });
-  // The sign-in this phone holds, read directly: supabase-js keeps it while it can't be refreshed offline.
-  function storedUser() {
-    try {
-      const ref = new URL(CFG.supabaseUrl).hostname.split(".")[0], v = JSON.parse(localStorage.getItem(P ? `sb-${P.storageKey}-auth` : `sb-${ref}-auth-token`) || "null");
-      const u = v && (v.user || (v.currentSession && v.currentSession.user));
-      return u && u.id ? { id: u.id, email: u.email } : null;
-    } catch { return null; }
-  }
-  function useSnapshotFor(u) {
-    if (S.user && S.user.id === u.id && S.profile) return true; // already showing it
-    const prev = S.user; S.user = u;
-    if (!useSnapshot(u.id)) { S.user = prev; return false; }
-    S.offlineAuth = true; S.ready = true; route(); return true;
-  }
+  sb.auth.getSession().then(({ data }) => { if (!data.session) { S.ready = true; render(); } });
   watchGeoPermission();
   if (!(P && P.preview) && "serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {}); // the preview is online only
   render();

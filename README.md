@@ -13,7 +13,9 @@ Live at https://fuel.shadyacres.my.
 | `config.js` | Public settings: Supabase URL, publishable key, Turnstile site key. No secrets. |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Install-to-home-screen and offline support |
 | `supabase/functions/` | Server functions: `read-receipt` (Claude Haiku 5.5), `notify` (Fastmail warnings), `learn` (the model) |
-| `limitplus1/` | LIMIT+1 Flex Fuel: a branded partner version of the same app (its settings in `partner.js`, theme in `partner.css`) |
+| `limitplus1/` | LIMIT+1 Flex Fuel: a branded partner version of the app (its settings in `partner.js`, theme in `partner.css`) |
+| `v49/` | GR Fuel Log 49's `app.js`, `calc.js`, `app.css` and `service.js`, kept as they were. The partner versions, the LIMIT+1 preview and the demos run these, so the version 50 changes never reach them. Don't edit |
+| `next/` | Where version 50 was tested. It now forwards to the app and clears its own offline copy |
 | `test/` | Tests for the math, the service schedules, the learning model, the UI and the LIMIT+1 version |
 | `demo/` | The locked demos themselves, one folder per company, written by `node demos/build.js`: the app in that company's look on sample data, with no sign-in and nothing saved. Don't edit by hand |
 | `demos/` | Mock-ups of the app in other flex fuel kit companies' looks, for approval before any locked demo is built: each company's look read from its website (`brands.js`) and a script that renders the real app with it on sample data (`shots.js`). `build.js` writes the locked demos into `demo/`, each with a copy of the company's logo |
@@ -26,7 +28,7 @@ and its migration history.
 
 Setup asks "Do you mix E85 and gas at the pump?" (`settings.pumps`).
 
-- **No, one pump** (the choice new owners start on): for cars that adapt on their own, like OE flex fuel. A single
+- **No, one pump**: for cars that adapt on their own, like OE flex fuel. A single
   Fill screen replaces Pump and Log: miles to empty, odometer, one pump stop (E85, or gas or another fuel that day),
   and an estimate of the gallons and cost to expect. Ethanol readings are optional; with both, the app still measures
   the station's E85. History shows each fill's own mpg and cost per mile, worked out once the next fill is in.
@@ -35,7 +37,37 @@ Setup asks "Do you mix E85 and gas at the pump?" (`settings.pumps`).
   to gas when it has no E85), and "Add a second pump" logs a fill that mixes E85 and gas.
 - **Yes, two pumps**: the pump plan, which works out how much E85 and gas to pump to hit a target blend.
 
-Owners from before the question existed have no setting and keep two pumps.
+New owners pick one; nothing is chosen for them (a partner version starts on its own `defaultPumps`). Owners from
+before the question existed have no setting and keep two pumps.
+
+## What's new in version 50
+
+Version 50 went live on Dec 7, 2026, after testing at `/next/`. Members stay signed in, and anything saved on the
+phone at `/next/` carries over (the app still names those notes `next-*`).
+
+1. **The pump plan with no account.** "Try the pump plan" on the front page (or the `#try` link) runs the plan with
+   the season's E85, or a strength typed in. The tune limit, gas and prices stay on the phone, and nothing is sent
+   anywhere. Signing in adds saving and the learning.
+2. **A safer limit check.** The likely range covers fuel left (±0.5 gal) and the sensor reading (±1.5 points), as
+   well as the E85 strength. The plan trims the E85 until even the high end of the range stays under the tune's limit.
+3. **When the target is out of reach,** it says the miles to empty at which a full fill gets there. **When the tank
+   is too rich,** it says how far to burn it down.
+4. **Partial, dollar and gas-only plans.** Fill to full, a set number of gallons, or a dollar amount, and "No E85
+   here" for gas only. Dollar amounts show next to each pump, from members' latest prices at your stations or prices
+   typed in.
+5. **The pump screen.** Big type in pump order (E85 first, then gas), with the cost of each. The screen stays on while
+   it's open, on phones that allow it.
+6. **Offline.** The phone keeps a copy of what the app last loaded, so the plan opens with the car and stations even
+   with no signal. Fills saved with no signal wait on the phone ("Waiting to upload" in History) and upload when the
+   signal is back. Each fill carries its own id, so one is never saved twice.
+7. **Clearer setup.** "When you fill up, do you mix E85 and gas?" comes first, and setup asks plainly whether to share
+   fills with other owners.
+8. **Your data.** Download fills and the service log as spreadsheet files (CSV), and delete the account
+   (`supabase/migrations/20261207_delete_my_account.sql`; it only ever deletes the caller's own account).
+9. **mpg after a partial fill.** History's mpg counts every gallon since the last fill to full. Version 49 divided the
+   miles by the last fill's gallons only, so 400 miles on 3 + 9 gallons showed 22.2 mpg instead of 33.3. The community
+   "Cost per mile by blend" table works mpg out the same way
+   (`supabase/migrations/20261207_community_stats_fill_to_full_mpg.sql`).
 
 ## How the learning works
 
@@ -77,6 +109,8 @@ station from either list shows up for every member:
 
 ```
 node test/calc.test.mjs
+node test/v49-calc.test.mjs
+node test/v50.test.js
 node --experimental-strip-types test/model.test.ts
 node --experimental-strip-types test/afdc.test.ts
 node --experimental-strip-types test/e85prices.test.ts
@@ -87,6 +121,11 @@ node test/preview.test.js
 node test/demo.test.js
 node test/onepump.test.js
 ```
+
+`calc.test.mjs` checks version 50's math, including that it gives version 49's mpg whenever every fill is to full;
+`v49-calc.test.mjs` keeps checking the pinned copy in `v49/`. `v50.test.js` drives the new features in a browser with
+`test/next-mock-supabase.js`. `onepump`, `partner` and `preview` load the app from a local server: run
+`python3 -m http.server 4173` in this folder first.
 
 ## One-time setup (Supabase dashboard)
 
@@ -136,10 +175,11 @@ The file holds members' email addresses and fill history; keep it private.
 ## Partner versions
 
 A partner version is a folder with its own `index.html`, `partner.js`, `partner.css`, icons, manifest and `sw.js`,
-loading the shared `app.js`, `calc.js` and `service.js`. `partner.js` sets `window.PARTNER`: name, logo, the cars
+loading `app.js`, `calc.js`, `service.js` and `app.css` from `v49/` (GR Fuel Log 49) and the shared `config.js`. `partner.js` sets `window.PARTNER`: name, logo, the cars
 offered, package presets, contact details, the promo bar and the how-to video linked from More (`howTo`). Every account must be approved for the partner in Admin
-(`public.partner_access`); requests are emailed to the app's own address. When the shared files' `?v=` number changes,
-change it in the partner's `index.html` and `sw.js` too, and in `limitplus1/preview/index.html`.
+(`public.partner_access`); requests are emailed to the app's own address. Partners stay on version 49 until it's
+agreed to move them: to move one, point its `index.html` and `sw.js` (and `limitplus1/preview/index.html`, and
+`demos/build.js` for the demos) at the root files with the root's `?v=` number, and change its `sw.js` cache name.
 
 `limitplus1/preview/` is a preview of LIMIT+1 Flex Fuel for videos and for showing LIMIT+1: the same app with no
 sign-in and no database. `preview.js` stands in for supabase-js with sample data kept in the browser tab

@@ -6,9 +6,9 @@ const BRANDS = require("./brands");
 const ROOT = path.resolve(__dirname, "..");
 // A demo keeps its company's look whatever the phone's light or dark setting, so it starts from the app's own light
 // (or dark) colors and lays the company's on top.
-const appCss = fs.readFileSync(path.join(ROOT, "app.css"), "utf8");
+const appCss = fs.readFileSync(path.join(ROOT, "v49", "app.css"), "utf8");
 const BASE = { light: appCss.match(/:root \{[\s\S]*?\n\}/)[0], dark: appCss.match(/@media \(prefers-color-scheme: dark\) \{\s*(:root \{[\s\S]*?\n  \})/)[1] };
-const V = fs.readFileSync(path.join(ROOT, "index.html"), "utf8").match(/app\.js\?v=(\d+)/)[1];
+const V = "49"; // the demos run GR Fuel Log 49, pinned in v49/
 
 for (const [id, b] of Object.entries(BRANDS)) {
   if (b.mockup) continue; // not approved yet: mock-up screens only
@@ -37,7 +37,7 @@ for (const [id, b] of Object.entries(BRANDS)) {
 <meta name="description" content="A demo of ${b.partner.name} with sample data. Nothing you enter is saved.">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="../../icons/icon-192.png" type="image/png">
-<link rel="stylesheet" href="../../app.css?v=${V}">
+<link rel="stylesheet" href="../../v49/app.css?v=${V}">
 <link rel="stylesheet" href="../../limitplus1/partner.css?v=2">
 <link rel="stylesheet" href="brand.css?v=${V}">
 </head>
@@ -49,9 +49,9 @@ for (const [id, b] of Object.entries(BRANDS)) {
 <!-- No database here: preview.js stands in for it with sample data that stays in this tab. -->
 <script src="partner.js?v=${V}"></script>
 <script src="../../limitplus1/preview/preview.js?v=${V}"></script>
-<script src="../../calc.js?v=${V}"></script>
-<script src="../../service.js?v=${V}"></script>
-<script src="../../app.js?v=${V}"></script>
+<script src="../../v49/calc.js?v=${V}"></script>
+<script src="../../v49/service.js?v=${V}"></script>
+<script src="../../v49/app.js?v=${V}"></script>
 </body>
 </html>
 `);

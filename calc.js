@@ -88,21 +88,74 @@
     return clamp(a + dte / b, 0, TANK);
   }
 
+  // How sure each input is, as one standard deviation: fuel left from miles to empty (gallons), the flex sensor's
+  // reading (points) and how evenly the pump fuel mixes (points). The pump's E85 strength adds its own, from the model.
+  const SD_LEFT = 0.5, SD_SENSOR = 1.5, SD_MIX = 0.6;
+
   // The pump plan, in flex-sensor reading terms (the number the tune and the gauge use).
-  function plan({ dte, sensor, target, tuneLimit, e85, e85Sd, gasEth, car, tank }) {
+  // add: gallons going in for a partial fill (empty means fill to full). gasOnly: no E85 this time.
+  // The likely range covers the E85's strength, fuel left and the sensor's reading. The E85 is trimmed until even the
+  // high end of that range stays under the tune's limit (and the middle stays 2 points under it).
+  function planCore({ dte, sensor, target, tuneLimit, e85, e85Sd, gasEth, car, tank, add, gasOnly }) {
     const TANK = Number(tank) > 0 ? Number(tank) : root.Calc.TANK; // each car's own tank size; the GR Corolla's by default
     const bias = car && car.bias_basis > 0 ? Number(car.bias) : 0;
     const R = fuelLeft(dte, car, TANK), space = TANK - R;
-    let x = (TANK * target - bias * space - R * sensor - space * gasEth) / (e85 - gasEth);
-    let clamped = null;
-    if (!(x > 0)) { x = 0; clamped = "zero"; } else if (x >= space) { x = space; clamped = "full"; }
-    x = Math.min(Math.round(x * 10) / 10, Math.floor(space * 10) / 10);
-    const gas = Math.max(0, space - x);
-    const predicted = bias * space / TANK + (R * sensor + x * e85 + gas * gasEth) / TANK;
-    const sd = Math.sqrt(((x / TANK) * (e85Sd || 0)) ** 2 + 0.6 ** 2);
-    const spread = Math.max(1, Math.round(1.28 * sd));
+    const A = Number(add) > 0 ? Math.min(Number(add), space) : space, partial = A < space - 0.05, fin = R + A;
+    const blendAt = (x) => (fin > 0 ? bias * A / fin + (R * sensor + x * e85 + (A - x) * gasEth) / fin : sensor);
+    const spreadAt = (x) => {
+      const p = blendAt(x);
+      // Fuel left that's off by a gallon: a fill to full takes a gallon more or less gas; a partial fill shifts the mix.
+      const perGal = fin > 0 ? (partial ? (sensor - p) / fin : (sensor - gasEth) / TANK) : 0;
+      const sd = Math.sqrt(((x / (fin || 1)) * (e85Sd || 0)) ** 2 + (SD_LEFT * perGal) ** 2 + (SD_SENSOR * R / (fin || 1)) ** 2 + SD_MIX ** 2);
+      return Math.max(1, Math.round(1.28 * sd));
+    };
     const cap = tuneLimit - 2;
-    return { R, space, e85gal: x, gas, predicted, lo: predicted - spread, hi: predicted + spread, clamped, cap, overCap: predicted >= cap, bias };
+    // Judged on the numbers the screen shows: a high end that rounds to the limit counts as reaching it.
+    const risky = (x) => { const p = blendAt(x); return p >= cap || Math.round(p + spreadAt(x)) >= tuneLimit; };
+    let x = gasOnly ? 0 : (target * fin - bias * A - R * sensor - A * gasEth) / (e85 - gasEth);
+    let clamped = null;
+    if (gasOnly) clamped = null;
+    else if (!(x > 0)) { x = 0; clamped = "zero"; } else if (x >= A) { x = A; clamped = "full"; }
+    x = Math.min(Math.round(x * 10) / 10, Math.floor(A * 10) / 10);
+    // Trim the E85 in tenths of a gallon until the high end of the range is safe.
+    let trimmedFrom = null;
+    if (x > 0 && e85 > gasEth && risky(x)) {
+      let lo = 0, hi = Math.round(x * 10); // tenths: lo is safe (or 0), hi is risky
+      while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (risky(mid / 10)) hi = mid; else lo = mid; }
+      trimmedFrom = x; x = lo / 10; clamped = x === 0 ? "zero" : null;
+    }
+    const gas = Math.max(0, A - x);
+    const predicted = blendAt(x), spread = spreadAt(x);
+    return { R, space, add: A, partial, e85gal: x, gas, predicted, lo: predicted - spread, hi: predicted + spread, clamped, cap, overCap: risky(x), bias, trimmedFrom, gasOnly: !!gasOnly };
+  }
+  function plan(args) {
+    const p = planCore(args);
+    // Out of reach on a fill to full: the miles to empty at which it works. Too rich even with all gas: burn down to
+    // here first. Can't reach the target at all (E85 weaker than the target): null.
+    const latest = (ok) => {
+      if (ok(0) === false) return null;
+      let lo = 0, hi = Number(args.dte);
+      for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (ok(mid)) lo = mid; else hi = mid; }
+      return Math.floor(lo);
+    };
+    const at = (d) => planCore({ ...args, dte: d });
+    p.reachAt = !p.partial && !p.gasOnly && p.clamped === "full" && args.dte > 0 ? latest((d) => at(d).clamped !== "full" && !at(d).overCap) : null;
+    p.burnTo = !p.partial && p.overCap && args.dte > 0 ? latest((d) => !at(d).overCap) : null;
+    return p;
+  }
+  // A plan for a dollar amount: the gallons that, split as the plan says, cost about that much. prices: { e85, gas }.
+  function planForDollars(args, dollars, prices) {
+    const pe = Number(prices && prices.e85), pg = Number(prices && prices.gas);
+    if (!(dollars > 0) || !(pg > 0) || (!args.gasOnly && !(pe > 0))) return null;
+    const costOf = (p) => p.e85gal * (pe || 0) + p.gas * pg;
+    const full = planCore(args);
+    if (costOf(full) <= dollars) return { ...plan(args), cost: costOf(full), dollars, capped: true };
+    let lo = 0, hi = full.space;
+    for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2; if (costOf(planCore({ ...args, add: mid })) <= dollars) lo = mid; else hi = mid; }
+    const add = Math.floor(lo * 10) / 10;
+    if (!(add > 0)) return null;
+    const p = plan({ ...args, add });
+    return { ...p, cost: costOf(p), dollars, capped: false };
   }
 
   function bandOf(blend, target, tuneLimit) {
@@ -120,6 +173,9 @@
   function deriveRows(fills, settings) {
     const s = withDefaults(settings);
     const sorted = [...fills].sort(byDateOdo);
+    // mpg, fill to full: miles since the last fill to full over every gallon put in since, partial fills included.
+    // (Version 49 divided by the last fill's gallons only, which read low after a partial fill.)
+    let lastFullOdo = null, since = 0;
     return sorted.map((f, i) => {
       const prev = sorted[i - 1], next = sorted[i + 1];
       const t = stopTotals(f, s);
@@ -130,8 +186,14 @@
       const after = num(f.sensor_after), nextBefore = next && gap !== null && gap > 0 && gap <= 450 ? num(next.sensor_before) : null;
       const blend = after ?? nextBefore;
       const target = num(f.target) ?? s.target;
+      since += t.gallons;
+      let mpg = null, mpgMiles = null, mpgGallons = null;
+      if (f.full !== false) {
+        if (lastFullOdo !== null && odo !== null && odo > lastFullOdo && since > 0) { mpgMiles = odo - lastFullOdo; mpgGallons = since; mpg = mpgMiles / mpgGallons; }
+        lastFullOdo = odo; since = 0;
+      }
       return {
-        f, t, miles, cpm: miles ? t.cost / miles : null, mpg: miles && f.full !== false && t.gallons > 0 ? miles / t.gallons : null,
+        f, t, miles, cpm: miles ? t.cost / miles : null, mpg, mpgMiles, mpgGallons,
         blend, blendSrc: after !== null ? "after" : nextBefore !== null ? "next" : null, target, band: bandOf(blend, target, s.tuneLimit),
       };
     });
@@ -141,7 +203,7 @@
     const withMiles = rows.filter((r) => r.miles);
     const miles = withMiles.reduce((a, r) => a + r.miles, 0), cost = withMiles.reduce((a, r) => a + r.t.cost, 0);
     const mpgRows = rows.filter((r) => r.mpg);
-    const mm = mpgRows.reduce((a, r) => a + r.miles, 0), mg = mpgRows.reduce((a, r) => a + r.t.gallons, 0);
+    const mm = mpgRows.reduce((a, r) => a + r.mpgMiles, 0), mg = mpgRows.reduce((a, r) => a + r.mpgGallons, 0);
     const banded = rows.filter((r) => r.band !== "none");
     return {
       cpm: miles ? cost / miles : null, mpg: mg ? mm / mg : null,
@@ -342,6 +404,6 @@
   }
 
   root.Calc = { TANK, BAND, GRADES, MAX_OCTANE, MAX_PRICE, RACE_GRADES, TUNE_LIMITS, COMMON_OILS, FACTORY_FILTER, DEFAULT_SETTINGS, num, clamp, r1, stationKey, keyFor, withDefaults, maxTarget,
-    gasEthanol, seasonalDefault, stopTotals, e85Assumption, fuelLeft, plan, bandOf, deriveRows, summarize, addMonths, oilStatus, parseReceiptText,
+    gasEthanol, seasonalDefault, stopTotals, e85Assumption, fuelLeft, plan, planForDollars, SD_LEFT, SD_SENSOR, bandOf, deriveRows, summarize, addMonths, oilStatus, parseReceiptText,
     BRANDS: STATION_BRANDS, brandFix, tidyBrand, tidyStreet, splitAddress, hasStreetNumber, cleanStation };
 })(typeof window !== "undefined" ? window : globalThis);

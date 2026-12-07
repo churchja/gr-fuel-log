@@ -106,10 +106,13 @@ const W = path.resolve(__dirname, "..");
     years: [...document.querySelectorAll("[data-k=year]")].map((b) => b.textContent).join() }));
   log("2e first-time setup:", JSON.stringify(firstRun));
   if (firstRun.gas || firstRun.handle || firstRun.share || firstRun.rx || firstRun.years !== "2023,2024,2025,2026,2027") throw new Error("first-time setup should be short and ask the model year");
-  const pumpsDefault = await page.locator("[data-k=pumps][aria-pressed=true]").innerText(), blendShown = await page.locator("h2:has-text('Blend')").count();
-  log("2e2 how you fill up:", pumpsDefault, "| blend card shown:", blendShown);
-  if (!/one pump/.test(pumpsDefault) || blendShown) throw new Error("new owners should start on one pump, with no blend card");
+  // Version 50: nothing is picked for a new owner; they answer "do you mix E85 and gas?" themselves.
+  const pumpsPicked = await page.locator("[data-k=pumps][aria-pressed=true]").count(), blendShown = await page.locator("h2:has-text('Blend')").count();
+  log("2e2 how you fill up: picked", pumpsPicked, "| blend card shown:", blendShown);
+  if (pumpsPicked || blendShown) throw new Error("new owners should pick how they fill up themselves, with no blend card yet");
   await page.click("[data-k=pumps][data-v=two]"); await page.waitForSelector("h2:has-text('Blend')");
+  await page.click("button:has-text('Save and start')"); await page.waitForSelector("text=Choose whether to share your fills with other owners.");
+  await page.click("[data-k=share][data-v=yes]"); // version 50 asks; version 49 shared by default
   await page.click("button:has-text('Save and start')"); await page.waitForSelector("text=Choose your model year.");
   await page.click("[data-k=year][data-v='2025']"); await page.waitForSelector("[data-k=trans]");
   await page.click("button:has-text('Save and start')"); await page.waitForSelector("text=Choose manual or automatic.");
@@ -290,7 +293,7 @@ const W = path.resolve(__dirname, "..");
   await page.waitForSelector("text=E85 stations as of");
   const about = (await page.locator("#app").innerText()).replace(/\n+/g, " | ");
   log("8e about:", about);
-  if (!/Version 49/.test(about) || !/7,056 E85 stations as of Nov 22, 2026/.test(about) || !/E85prices\.com, updated Nov 22, 2026: 6,316 stations listed, 2,239 of them not on the DOE list \(9 added, 0 removed\), 31 with a price/.test(about) || !/U\.S\. DOE, updated Nov 16, 2026: 4,817 stations \(5 added\)/.test(about)) throw new Error("About version or station summary wrong");
+  if (!/Version 50/.test(about) || !/7,056 E85 stations as of Nov 22, 2026/.test(about) || !/E85prices\.com, updated Nov 22, 2026: 6,316 stations listed, 2,239 of them not on the DOE list \(9 added, 0 removed\), 31 with a price/.test(about) || !/U\.S\. DOE, updated Nov 16, 2026: 4,817 stations \(5 added\)/.test(about)) throw new Error("About version or station summary wrong");
   await shot("about");
   await page.evaluate(() => { location.hash = "car"; }); await page.waitForSelector("text=Your data");
   await page.click("[data-act=clearPrimary][data-k=primaryGas]"); await page.waitForSelector("#toast:not([hidden])");

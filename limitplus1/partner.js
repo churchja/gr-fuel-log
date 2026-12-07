@@ -1,5 +1,5 @@
 // LIMIT+1 Flex Fuel: a branded version of GR Fuel Log, built as a concept to show LIMIT+1 (Crystal Lake, IL).
-// Everything partner-specific lives here; the app itself is the shared ../app.js. Remove a block to drop that feature.
+// Everything partner-specific lives here; the app itself is GR Fuel Log 49, pinned in ../v49/app.js. Remove a block to drop that feature.
 window.PARTNER = {
   id: "limitplus1",                 // matches public.partners.id: every account waits for the admin's approval
   name: "LIMIT+1 Flex Fuel",

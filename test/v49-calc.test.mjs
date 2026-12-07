@@ -1,4 +1,4 @@
-import "../next/calc.js"; // the next version's math: every check the live app's math passes, plus the new ones below
+import "../v49/calc.js"; // GR Fuel Log 49, pinned for the partner pages and demos
 const C = globalThis.Calc;
 const t = (name, ok, got) => console.log(`${ok ? "PASS" : "FAIL"} ${name}${ok ? "" : " -> " + JSON.stringify(got)}`);
 // Skill anchors (no car model, default DTE formula, no bias)
@@ -85,64 +85,3 @@ t("clean station: suggestion and missing number", cs.suggest === "Chevron" && cs
 // Fuel left at a miles-to-empty reading: the car's learned line, the starting one before that, never past the tank
 t("fuel left: learned line", Math.abs(C.fuelLeft(35, { dte_a: 0.95, dte_b: 20.4 }, 13.2) - 2.666) < 0.001 && Math.abs(C.fuelLeft(35, null, 13.2) - 2.7) < 1e-9 && C.fuelLeft(400, null, 13.2) === 13.2, C.fuelLeft(35, { dte_a: 0.95, dte_b: 20.4 }, 13.2));
 t("fuel left: the plan uses the same number", Math.abs(C.plan({ dte: 35, sensor: 40, target: 40, tuneLimit: 50, e85: 70, e85Sd: 2, gasEth: 10, car: { dte_a: 0.95, dte_b: 20.4 }, tank: 13.2 }).R - C.fuelLeft(35, { dte_a: 0.95, dte_b: 20.4 }, 13.2)) < 1e-9, null);
-// ---------- next version ----------
-const A = { target: 40, tuneLimit: 50, gasEth: 10, car: null, tank: 13.2 };
-// The range now covers fuel left and the sensor reading too, so it's never narrower than before.
-const w = C.plan({ ...A, dte: 35, sensor: 38, e85: 85, e85Sd: 0 });
-t("next: range covers fuel left and the sensor", w.hi - w.predicted >= 2 && w.predicted - w.lo >= 2, w);
-// The limit is checked against the high end as shown: trimmed until it rounds under the limit.
-const tr = C.plan({ ...A, target: 47, dte: 35, sensor: 45, e85: 70, e85Sd: 8 });
-t("next: high end trimmed under the limit", tr.trimmedFrom !== null && tr.e85gal < tr.trimmedFrom && Math.round(tr.hi) < 50 && !tr.overCap, tr);
-for (const [d, sn, e, sd, lim, tg] of [[35, 38, 85, 0, 50, 40], [20, 10, 70, 8, 50, 47], [60, 45, 70, 8, 50, 47], [10, 30, 85, 2, 60, 57], [35, 60, 80, 4, 85, 70]]) {
-  const q = C.plan({ ...A, dte: d, sensor: sn, e85: e, e85Sd: sd, tuneLimit: lim, target: tg });
-  t(`next: never shows a high end at the limit (${d}mi@${sn}, E${tg}/E${lim})`, q.overCap || (Math.round(q.hi) < lim && q.predicted < lim - 2), q);
-}
-// Out of reach: when a full E85 fill does reach the target. Too rich: how far to burn down first.
-const ra = C.plan({ ...A, dte: 150, sensor: 10, e85: 70, e85Sd: 2 });
-const atReach = C.plan({ ...A, dte: ra.reachAt, sensor: 10, e85: 70, e85Sd: 2 });
-t("next: out of reach says when to fill", ra.clamped === "full" && ra.reachAt > 0 && ra.reachAt < 150 && atReach.clamped !== "full", { ra, atReach });
-t("next: weak E85 can't ever reach it", C.plan({ ...A, dte: 30, sensor: 20, target: 60, tuneLimit: 70, e85: 55, e85Sd: 2 }).reachAt === null, null);
-const bt = C.plan({ ...A, dte: 200, sensor: 58, e85: 70, e85Sd: 2 });
-t("next: too rich says how far to burn down", bt.overCap && bt.burnTo > 0 && bt.burnTo < 200 && !C.plan({ ...A, dte: bt.burnTo, sensor: 58, e85: 70, e85Sd: 2 }).overCap, bt);
-// Partial fills: the gallons going in, blended for the target, and not a fill to full.
-const pa = C.plan({ ...A, dte: 35, sensor: 38, e85: 85, e85Sd: 2, add: 5 });
-t("next: partial fill", pa.partial && Math.abs(pa.e85gal + pa.gas - 5) < 0.05 && Math.abs(pa.predicted - 40) < 1, pa);
-t("next: partial capped at the tank", C.plan({ ...A, dte: 35, sensor: 38, e85: 85, e85Sd: 2, add: 50 }).partial === false, null);
-// Gas only: no E85, whatever the target.
-const go = C.plan({ ...A, dte: 35, sensor: 38, e85: 85, e85Sd: 2, gasOnly: true });
-t("next: gas only", go.e85gal === 0 && go.gasOnly && go.clamped === null && go.predicted < 20, go);
-// Dollars: spends no more than the amount, close to it; a full tank when the money covers it.
-const pr = { e85: 2.39, gas: 3.89 };
-const d30 = C.planForDollars({ ...A, dte: 35, sensor: 38, e85: 85, e85Sd: 2 }, 30, pr);
-t("next: $30 plan", d30.cost <= 30 && d30.cost > 29 && d30.partial && !d30.capped && Math.abs(d30.predicted - 40) < 1, d30);
-const d100 = C.planForDollars({ ...A, dte: 35, sensor: 38, e85: 85, e85Sd: 2 }, 100, pr);
-t("next: money covers a full tank", d100.capped && !d100.partial && d100.cost < 100, d100);
-t("next: dollars need prices", C.planForDollars({ ...A, dte: 35, sensor: 38, e85: 85, e85Sd: 2 }, 30, { gas: 3.89 }) === null && C.planForDollars({ ...A, dte: 35, sensor: 38, e85: 85, e85Sd: 2, gasOnly: true }, 30, { gas: 3.89 }) !== null, null);
-// mpg, fill to full: miles since the last fill to full over every gallon put in since. The live app divides by the
-// last fill's gallons only, so after a partial fill it reads low.
-const gasFill = (id, date, odometer, gallons, full) => ({ id, date, odometer, full, stops: [{ kind: "gas", gallons, price: 3.5 }] });
-const mp = C.deriveRows([gasFill("a", "2026-05-01", 1000, 11, true), gasFill("b", "2026-05-04", 1200, 3, false), gasFill("c", "2026-05-08", 1400, 9, true)], {});
-t("next: mpg after a partial fill: 400 mi on 3 + 9 gal", Math.abs(mp[2].mpg - 400 / 12) < 1e-9 && mp[2].mpgMiles === 400 && mp[2].mpgGallons === 12 && Math.abs(C.summarize(mp).mpg - 400 / 12) < 1e-9, mp[2]);
-t("next: no mpg on the partial fill itself", mp[1].mpg === null && mp[0].mpg === null, mp.map((r) => r.mpg));
-t("next: no mpg when the last full fill has no odometer", rowsN[2].mpg === null, rowsN[2].mpg);
-// Every fill to full: the same mpg as the live app, fill by fill and in the summary.
-{
-  const { readFileSync } = await import("node:fs"), vm = await import("node:vm");
-  const live = {};
-  vm.runInNewContext(readFileSync(new URL("../calc.js", import.meta.url), "utf8"), { window: live });
-  let s = 5, bad = null;
-  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let k = 0; k < 100 && !bad; k++) {
-    let odo = 20000, day = 1;
-    const fs = Array.from({ length: 2 + Math.floor(rnd() * 20) }, (_, i) => {
-      odo += 150 + Math.floor(rnd() * 250); day += 1 + Math.floor(rnd() * 6);
-      const d = new Date(Date.UTC(2026, 0, day)).toISOString().slice(0, 10);
-      return { id: String(i), date: d, odometer: rnd() < 0.08 ? null : odo, full: true, sensor_after: 40,
-        stops: [{ kind: "e85", gallons: 2 + Math.round(rnd() * 50) / 10, price: 2.4 }, { kind: "gas", gallons: 3 + Math.round(rnd() * 40) / 10, price: 4 }] };
-    });
-    const a = live.Calc.deriveRows(fs, {}), b = C.deriveRows(fs, {});
-    if (a.some((r, i) => r.mpg !== b[i].mpg)) bad = { k, a: a.map((r) => r.mpg), b: b.map((r) => r.mpg) };
-    else if (live.Calc.summarize(a).mpg !== C.summarize(b).mpg) bad = { k, a: live.Calc.summarize(a).mpg, b: C.summarize(b).mpg };
-  }
-  t("next: every fill to full: same mpg as the live app (100 histories)", !bad, bad);
-}

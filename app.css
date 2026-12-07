@@ -160,3 +160,32 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .75; }
 /* Pump-screen notes: the after-fill reading and the next service */
 .after-ask { flex-wrap: wrap; } .after-ask label { flex: 1 1 200px; } .after-ask input { width: 5em; padding: 9px 8px; font: inherit; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
 .after-ask .btn { padding: 10px 12px; } .svc-note { flex-wrap: wrap; } .svc-note .grow { flex: 1 1 100%; } .svc-note .link, .after-ask .link { padding: 6px 2px; white-space: nowrap; }
+
+/* ---------- version 50 additions ---------- */
+/* Which version this is, under the wordmark. */
+/* Front page: the plan with no account. */
+.btn.try { margin-top: 8px; min-height: 52px; }
+.btn.try span { font-weight: 500; font-size: 14px; opacity: .8; } .btn.try span::before { content: "·"; margin-right: 8px; }
+/* Setup answers: a short title and what the app then does. */
+.choice { display: grid; gap: 4px; text-align: left; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--sunken); color: var(--ink); font: 400 14px/1.35 var(--body); cursor: pointer; }
+.choice b { font-size: 16px; } .choice span { color: var(--muted); }
+.choice[aria-pressed="true"] { background: var(--highlight); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+/* Readout: dollars under the gallons, and the likely range shaded on the strip. */
+.readout .usd { font: 600 15px/1 var(--body); color: var(--readout-soft); font-variant-numeric: tabular-nums; }
+.strip .range-bar { position: absolute; top: 6px; height: 18px; border-radius: 4px; background: var(--range); opacity: .9; }
+.banner.info + .banner, .banner + .banner { margin-top: 0; }
+.chip.queued { background: var(--warn-bg); color: var(--warn); font-size: 11px; padding: 4px 7px; vertical-align: middle; }
+/* A guest's car settings fold away under one line. */
+details.card > summary { list-style: none; display: grid; gap: 4px; cursor: pointer; }
+details.card > summary::-webkit-details-marker { display: none; }
+details.card > summary b::after { content: " ▾"; color: var(--muted); } details.card[open] > summary b::after { content: " ▴"; }
+/* Pump screen: big type on the readout's dark background, nothing else on screen. */
+body.big { background: var(--readout); }
+body.big #app { min-height: 100vh; min-height: 100svh; padding-bottom: max(20px, env(safe-area-inset-bottom, 0px)); }
+.bigview { display: grid; gap: 22px; color: var(--readout-text); }
+.bigview .eyebrow { color: var(--readout-dim); }
+.bigline { display: grid; gap: 6px; padding-bottom: 18px; border-bottom: 1px solid var(--track); }
+.bigline .bk, .bigview .bk { font: 600 20px/1.1 var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--readout-dim); }
+.bigline .bv { font: 700 clamp(56px, 18vw, 96px)/1 var(--display); color: var(--readout-ink); font-variant-numeric: tabular-nums; }
+.bigline .bs, .bigview .bs { font: 600 22px/1.2 var(--body); color: var(--readout-soft); font-variant-numeric: tabular-nums; }
+details.card:not([open]) { gap: 0; }
