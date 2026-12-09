@@ -256,15 +256,19 @@ module.exports = {
   // Read Dec 7, 2026, after Alex Forte' asked about price: look-only, the Focus ST and Mazdaspeed 3 and 6 aren't in the
   // app yet. The look is the site's dark header (#101010) and green (#058f33); its logo file is only 225 x 59.
   graveyard: {
-    lookOnly: true, title: "Graveyard Performance", site: "https://www.graveyardperformance.com",
+    // Its Gravedigger kit fits the Focus ST and Mazdaspeed 3 and 6, so its demo runs on those cars (demos/cars.js).
+    cars: true, title: "Graveyard Performance", site: "https://www.graveyardperformance.com",
     logo: "https://www.graveyardperformance.com/cdn/shop/files/logo_gray.png?v=1745580418",
     scheme: "dark", screens: ["welcome", "pump", "history", "about"],
     fonts: "family=Roboto:wght@400;500;700",
     partner: { ...base("Graveyard Performance", "Graveyard Performance"), id: "graveyard", storageKey: "graveyard",
+      models: [{ id: "focusst", name: "Focus ST" }, { id: "ms3", name: "Mazdaspeed 3" }, { id: "ms6", name: "Mazdaspeed 6" }],
       contact: { phone: "801-769-6929", website: "https://www.graveyardperformance.com", info: "sales@graveyardperformance.com" },
-      promo: { items: [{ name: "Gravedigger ethanol content sensor kit", url: "https://www.graveyardperformance.com/products/gravedigger-focus-st-ethanol-content-sensor-kit", models: ["grc"] },
-        { name: "Gravedigger parts", url: "https://www.graveyardperformance.com/collections/gravedigger", models: ["grc"] },
-        { name: "Fueling upgrades", url: "https://www.graveyardperformance.com/collections/fueling", models: ["grc"] }] } },
+      promo: { items: [{ name: "Gravedigger Focus ST & Mazdaspeed ethanol content sensor kit", url: "https://www.graveyardperformance.com/products/gravedigger-focus-st-ethanol-content-sensor-kit", models: ["focusst", "ms3", "ms6"] },
+        { name: "Focus ST parts", url: "https://www.graveyardperformance.com/collections/focus-st", models: ["focusst"] },
+        { name: "Mazdaspeed 3/6 parts", url: "https://www.graveyardperformance.com/collections/mazdaspeed-3-6", models: ["ms3", "ms6"] },
+        { name: "Gravedigger parts", url: "https://www.graveyardperformance.com/collections/gravedigger", models: ["focusst", "ms3", "ms6"] },
+        { name: "Fueling upgrades", url: "https://www.graveyardperformance.com/collections/fueling", models: ["focusst", "ms3", "ms6"] }] } },
     css: `:root { --bg: #101010; --surface: #1a1a1a; --sunken: #242424; --ink: #f2f2f2; --muted: #a8a8a8; --line: #2e2e2e; --dash: #3d3d3d; --accent: #058f33; --accent-ink: #ffffff; --accent-text: #34c063; --highlight: #0f2a17;
         --go: #058f33; --go-ink: #ffffff; --go-edge: #058f33; --readout: #000000; --readout-ink: #ffffff; --readout-text: #f2f2f2; --brand: #058f33; --promo-bg: #000000;
         --good: #63cf96; --good-bg: #15301f; --warn: #f2a66c; --warn-bg: #382315; --danger: #ff7088; --danger-bg: #3c1520; --low: #8fb3ff; --high: #ff8a8a;

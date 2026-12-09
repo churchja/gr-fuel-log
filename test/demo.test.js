@@ -27,7 +27,8 @@ const W = path.resolve(__dirname, ".."), BRANDS = require("../demos/brands");
     expect(await page.title() === `${b.partner.name} · Demo` && await page.getAttribute("meta[name=robots]", "content") === "noindex, nofollow", "title or noindex wrong");
     expect(new RegExp(b.title).test(await page.locator("p.fine").innerText()), "the concept note should name the company");
     await page.click("[data-act=previewStart]"); await page.waitForSelector("text=Set up your car");
-    await page.click("[data-k=model][data-v=grc]"); await page.waitForSelector("[data-k=year]"); await page.click("[data-k=year][data-v='2024']");
+    // The company's first car: a 2024 GR Corolla, or the newest year of a car from demos/cars.js.
+    await page.click(`[data-k=model][data-v=${b.partner.models[0].id}]`); await page.waitForSelector("[data-k=year]"); await (b.cars ? page.locator("[data-k=year]").last() : page.locator("[data-k=year][data-v='2024']")).click();
     await page.click("#c-e85"); await page.waitForSelector('.srow:has-text("911 Tek Dr")'); await page.click('.srow:has-text("911 Tek Dr")');
     await page.waitForSelector("text=Set up your car"); await page.click("[data-k=pumps][data-v=two]"); await page.click("button:has-text('Save and start')"); await page.waitForSelector("h1:has-text('Pump plan')");
     const d = await page.evaluate((k) => ({ fills: window.__preview.data().fills.length, stored: !!sessionStorage.getItem(k), promo: document.querySelectorAll("#promo .half a").length }), `${id}-demo-v1`);
@@ -37,7 +38,7 @@ const W = path.resolve(__dirname, ".."), BRANDS = require("../demos/brands");
     await page.click("#logPlan"); await page.waitForSelector("#f-odo");
     const last = await page.evaluate(() => Math.max(...window.__preview.data().fills.map((f) => f.odometer)));
     const odo = Number(await page.inputValue("#f-odo")), hint = await page.locator("#f-odo-hint").innerText();
-    expect(odo - last > 150 && odo - last < 400 && odo < 30000 && /mi since your last fill/.test(hint), `the new fill's odometer should follow the sample log (${last} -> ${odo}: ${hint})`);
+    expect(odo - last > 150 && odo - last < 400 && odo < 150000 && /mi since your last fill/.test(hint), `the new fill's odometer should follow the sample log (${last} -> ${odo}: ${hint})`);
     await page.fill("#f-odo", "186600"); await page.click("button:has-text('Save fill')"); await page.waitForSelector(".note-err");
     const refused = await page.locator(".note-err").innerText();
     await page.click("button:has-text('Save fill')"); await page.waitForTimeout(200);

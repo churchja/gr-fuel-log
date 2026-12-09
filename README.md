@@ -18,7 +18,7 @@ Live at https://fuel.shadyacres.my.
 | `next/` | Where version 50 was tested. It now forwards to the app and clears its own offline copy |
 | `test/` | Tests for the math, the service schedules, the learning model, the UI and the LIMIT+1 version |
 | `demo/` | The locked demos themselves, one folder per company, written by `node demos/build.js`: the app in that company's look on sample data, with no sign-in and nothing saved. Don't edit by hand |
-| `demos/` | Mock-ups of the app in other flex fuel kit companies' looks, for approval before any locked demo is built: each company's look read from its website (`brands.js`) and a script that renders the real app with it on sample data (`shots.js`). `build.js` writes the locked demos into `demo/`, each with a copy of the company's logo |
+| `demos/` | Mock-ups of the app in other flex fuel kit companies' looks, for approval before any locked demo is built: each company's look read from its website (`brands.js`) and a script that renders the real app with it on sample data (`shots.js`). `build.js` writes the locked demos into `demo/`, each with a copy of the company's logo. A company whose kits fit cars other than Toyotas gets `cars.js` (its cars and their makers' schedules, added without touching `v49/`) |
 | `video/` | Scripts that record the how-to video and the LIMIT+1 sales video from the real app on sample data: `record.js`, `sales-record.js`, the frame they play in (`stage.html`), storyboard stills (`shots.js`, `sales-shots.js`) and the sales video's mock-ups of extras that aren't built (`mocks.js`) |
 
 The database (tables, access rules, sign-up gate, admin functions) lives in the Supabase project `gr-fuel-log`

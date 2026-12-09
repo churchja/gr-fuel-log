@@ -7,12 +7,16 @@ window.PARTNER = {
   "tagline": "Exactly how much E85 to pump for your Graveyard Performance flex fuel kit and tune, a fill log that learns your station's real E85, and service reminders for your car.",
   "models": [
     {
-      "id": "grc",
-      "name": "GR Corolla"
+      "id": "focusst",
+      "name": "Focus ST"
     },
     {
-      "id": "gr86",
-      "name": "GR86 / BRZ"
+      "id": "ms3",
+      "name": "Mazdaspeed 3"
+    },
+    {
+      "id": "ms6",
+      "name": "Mazdaspeed 6"
     }
   ],
   "id": "graveyard",
@@ -25,24 +29,45 @@ window.PARTNER = {
   "promo": {
     "items": [
       {
-        "name": "Gravedigger ethanol content sensor kit",
+        "name": "Gravedigger Focus ST & Mazdaspeed ethanol content sensor kit",
         "url": "https://www.graveyardperformance.com/products/gravedigger-focus-st-ethanol-content-sensor-kit",
         "models": [
-          "grc"
+          "focusst",
+          "ms3",
+          "ms6"
+        ]
+      },
+      {
+        "name": "Focus ST parts",
+        "url": "https://www.graveyardperformance.com/collections/focus-st",
+        "models": [
+          "focusst"
+        ]
+      },
+      {
+        "name": "Mazdaspeed 3/6 parts",
+        "url": "https://www.graveyardperformance.com/collections/mazdaspeed-3-6",
+        "models": [
+          "ms3",
+          "ms6"
         ]
       },
       {
         "name": "Gravedigger parts",
         "url": "https://www.graveyardperformance.com/collections/gravedigger",
         "models": [
-          "grc"
+          "focusst",
+          "ms3",
+          "ms6"
         ]
       },
       {
         "name": "Fueling upgrades",
         "url": "https://www.graveyardperformance.com/collections/fueling",
         "models": [
-          "grc"
+          "focusst",
+          "ms3",
+          "ms6"
         ]
       }
     ]

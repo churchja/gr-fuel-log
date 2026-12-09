@@ -192,7 +192,9 @@
   function seed(settings) {
     const C = window.Calc, V = window.Service;
     const model = V.CARS[settings.model] ? settings.model : "grc";
-    const tank = V.tank(model), mpg = model === "gr86" ? 27 : 23.5;
+    // A car added for a demo (demos/cars.js) brings its own mileage and odometer for the sample log.
+    const own = V.CARS[model].sample || null;
+    const tank = V.tank(model), mpg = own ? own.mpg : model === "gr86" ? 27 : 23.5;
     const target = Number(settings.target) || 40, tuneLimit = Number(settings.tuneLimit) || 50;
     const grade = Number(settings.gasGrade) || 93, gasEth = C.gasEthanol(settings, grade);
     const e85St = { id: settings.primaryE85Id || "", name: settings.primaryE85 || STATIONS[1].name };
@@ -205,12 +207,12 @@
     const span = gaps.reduce((a, b) => a + b, 0);
     // The last fill was 6 days ago: about one tank at this owner's pace (some 39 miles a day), so today's fill fits.
     const lastAgo = 6;
-    let ago = lastAgo + span, odo = model === "gr86" ? 15240 : 15610, sensor = 40, assumed = was85, switchSeen = null;
+    let ago = lastAgo + span, odo = own ? own.odo : model === "gr86" ? 15240 : 15610, sensor = 40, assumed = was85, switchSeen = null;
     const fills = [], misses = [];
     const stop = (kind, st, gallons, price, extra) => ({ kind, station: st.name, ...(st.id ? { station_id: st.id } : {}), gallons, price, total: Math.round(gallons * price * 100) / 100, ...extra });
     // A one-pump owner fills with E85 alone (gas once, when the station was out), with no ethanol readings. Each tank
     // is driven at that fuel's own mileage, so the gallons of the next fill match the miles in between.
-    const one = settings.pumps === "one", mpg85 = model === "gr86" ? 24 : 20.5, mpgGas = model === "gr86" ? 28.5 : 25.5, gasAt = 6;
+    const one = settings.pumps === "one", mpg85 = own ? own.mpg85 : model === "gr86" ? 24 : 20.5, mpgGas = own ? own.mpgGas : model === "gr86" ? 28.5 : 25.5, gasAt = 6;
     for (let i = 0; i < dtes.length; i++) {
       const dte = dtes[i], R = 0.95 + dte / 20.4 + jit(0.15), winter = ago < switchAgo;
       if (one) {
@@ -245,13 +247,13 @@
     D.my_stations = one ? [] : [{ user_id: UID, station_key: C.keyFor(e85St.id, e85St.name), display_name: e85St.name, value: now85 + 0.3, sd: 1.6, n_mine: fills.length,
       n_total: fills.length + (com ? com.n : 0), last_value: Math.round(now85 + jit(1)), last_date: last.date, switch_date: switchSeen, switch_from: was85, switch_to: now85 }];
     // The last oil change and tire rotation were done together and are coming due, so the pump screen shows a reminder.
-    const items = V.items(model, settings.year || 2024, settings.trans || "mt");
+    const items = V.items(model, settings.year || (own ? own.year : 2024), settings.trans || "mt");
     const service = (key, extra) => {
       const it = items.find((x) => x.key === key); if (!it) return null;
       const at = last.odometer - it.miles + 260;
       return { id: "ps-" + key, user_id: UID, item: key, date: dateAgo(Math.round(lastAgo + (last.odometer - at) / pace)), odometer: at, oil_type: null, filter_type: null, notes: null, ...extra };
     };
-    D.oil_changes = [service("oil", { oil_type: "Mobil 1 0W-20", filter_type: model === "grc" ? C.FACTORY_FILTER : null }), service("tires")].filter(Boolean);
+    D.oil_changes = [service("oil", { oil_type: own ? own.oil : "Mobil 1 0W-20", filter_type: model === "grc" ? C.FACTORY_FILTER : null }), service("tires")].filter(Boolean);
     D.profile.settings = { ...D.profile.settings, serviceStart: first.odometer };
     D.seeded = true; D.seededPumps = one ? "one" : "two";
   }
