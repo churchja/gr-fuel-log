@@ -84,7 +84,7 @@
   const model = () => settings().model || null;
   const fix = (text) => {
     const car = CARS[model()];
-    let t = text.replace(/Not affiliated with Toyota, Subaru,/g, `Not affiliated with ${makers.join(", ")},`);
+    let t = text.replace(/Not affiliated with Toyota(, Subaru)?,/g, `Not affiliated with ${makers.join(", ")},`);
     if (car) t = t.replace(/\bToyota's\b/g, `${car.maker}'s`).replace(/\bby Toyota\b/g, `by ${car.maker}`);
     return t;
   };
