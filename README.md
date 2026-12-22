@@ -69,6 +69,17 @@ phone at `/next/` carries over (the app still names those notes `next-*`).
    "Cost per mile by blend" table works mpg out the same way
    (`supabase/migrations/20261207_community_stats_fill_to_full_mpg.sql`).
 
+## What's new in version 51
+
+Version 51 went live on Dec 22, 2026. A receipt's "12" could be read as "02", which saved a December fill in February: at
+the bottom of History, and never asked about on the pump screen.
+
+1. **A fill gets the actual day.** A receipt never sets the date; it only checks it. A receipt from another recent day
+   gets a "Use Dec 20" button. A date that can't be right (in the future, or over 27 days back) is ignored, and the note
+   says so. A form left open since another day moves to today, unless the owner chose the date.
+2. **A date that doesn't fit the odometer is asked about once:** more miles than a fill dated after it.
+3. **The usual station keeps its place on the shared list** when its receipt names it another way ("EVANSVILLE COSTCO").
+
 ## How the learning works
 
 Each fill is a noisy measurement of the E85 strength at the station where it was pumped. The `learn` function
@@ -111,6 +122,7 @@ station from either list shows up for every member:
 node test/calc.test.mjs
 node test/v49-calc.test.mjs
 node test/v50.test.js
+node test/v51.test.js
 node --experimental-strip-types test/model.test.ts
 node --experimental-strip-types test/afdc.test.ts
 node --experimental-strip-types test/e85prices.test.ts

@@ -115,7 +115,7 @@
       return { data: null, error: null };
   }
   Object.assign(client, {
-    functions: { invoke: async (name, { body }) => { if (name === "stations") { window.__calls.push({ fn: name }); return { data: { ok: true, synced: 0 }, error: null }; } window.__calls.push({ fn: name, bytes: body.image.length }); return { data: { ok: true, receipt: { station: "COSTCO WHOLESALE", fuel: "gas", octane: 93, gallons: 5.1, price_per_gallon: 3.299, total: 16.82, date: "2026-11-05" } }, error: null }; } },
+    functions: { invoke: async (name, { body }) => { if (name === "stations") { window.__calls.push({ fn: name }); return { data: { ok: true, synced: 0 }, error: null }; } window.__calls.push({ fn: name, bytes: body.image.length }); return { data: { ok: true, receipt: window.__receipt || { station: "COSTCO WHOLESALE", fuel: "gas", octane: 93, gallons: 5.1, price_per_gallon: 3.299, total: 16.82, date: "2026-11-05" } }, error: null }; } },
   });
   window.supabase = { createClient: () => client };
 })();

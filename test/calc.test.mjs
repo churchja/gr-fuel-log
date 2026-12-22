@@ -150,3 +150,21 @@ t("v50: no mpg when the last full fill has no odometer", rowsN[2].mpg === null, 
   }
   t("v50: every fill to full: same mpg as version 49 (100 histories)", !bad, bad);
 }
+// ---------- version 51 ----------
+// A receipt's date only checks the fill's. A "12" read as "02" used to file December fills in February.
+const rd = (read, form = "2026-12-21", now = "2026-12-21") => C.checkReceiptDate(read, form, now);
+t("receipt date: Dec 21 read as Feb 21 is wrong", rd("2026-02-21") === "wrong", rd("2026-02-21"));
+t("receipt date: today agrees, last week is offered", rd("2026-12-21") === "same" && rd("2026-12-14") === "recent", rd("2026-12-14"));
+t("receipt date: across New Year", rd("2026-12-30", "2027-01-03", "2027-01-03") === "recent" && rd("2027-12-30", "2027-01-03", "2027-01-03") === "wrong", null);
+t("receipt date: never in the future", rd("2026-12-22") === "wrong" && rd("2027-02-21") === "wrong", null);
+t("receipt date: an old receipt once the form is near its date", rd("2026-10-23", "2026-10-20") === "recent" && rd("2026-10-23", "2026-10-23") === "same", rd("2026-10-23", "2026-10-20"));
+t("receipt date: none, or not a real date", rd(null) === "none" && rd("2026-02-31") === "none" && rd("12/21/26") === "none", null);
+{
+  // Any day of the year, scanned the same day with only the month misread: never offered
+  let bad = null;
+  for (let k = 0; k < 365 && !bad; k++) {
+    const now = new Date(Date.UTC(2026, 0, 1 + k)).toISOString().slice(0, 10);
+    for (let m = 1; m <= 12; m++) { const read = `${now.slice(0, 5)}${String(m).padStart(2, "0")}${now.slice(7)}`; if (read !== now && !/wrong|none/.test(C.checkReceiptDate(read, now, now))) bad = { now, read }; }
+  }
+  t("receipt date: a misread month is never offered, any day of the year", !bad, bad);
+}

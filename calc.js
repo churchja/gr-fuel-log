@@ -404,7 +404,20 @@
     };
   }
 
+  // Checks the date read off a receipt against the fill's own date, which is the actual day unless the owner changed it.
+  // The receipt never sets the date: a "12" read as "02" filed December fills in February.
+  // "same" agrees; "recent" is another day the owner may have filled, so it can be offered; "wrong" can't be right: it's
+  // in the future, or over RECEIPT_DAYS back (a misread month moves a date at least 28 days); "none" wasn't read.
+  const RECEIPT_DAYS = 27;
+  function checkReceiptDate(read, formDate, todayStr) {
+    const at = (d) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(d || "")); if (!m) return null; const t = Date.UTC(+m[1], +m[2] - 1, +m[3]); return new Date(t).toISOString().slice(0, 10) === m[0] ? t / 86400000 : null; };
+    const r = at(read), t = at(todayStr), f = at(formDate);
+    if (r === null || t === null) return "none";
+    if (r === f) return "same";
+    return r <= t && (t - r <= RECEIPT_DAYS || (f !== null && Math.abs(f - r) <= RECEIPT_DAYS)) ? "recent" : "wrong";
+  }
+
   root.Calc = { TANK, BAND, GRADES, MAX_OCTANE, MAX_PRICE, RACE_GRADES, TUNE_LIMITS, COMMON_OILS, FACTORY_FILTER, DEFAULT_SETTINGS, num, clamp, r1, stationKey, keyFor, withDefaults, maxTarget,
-    gasEthanol, seasonalDefault, stopTotals, e85Assumption, fuelLeft, plan, planForDollars, SD_LEFT, SD_SENSOR, bandOf, deriveRows, summarize, addMonths, oilStatus, parseReceiptText,
+    gasEthanol, seasonalDefault, stopTotals, e85Assumption, fuelLeft, plan, planForDollars, SD_LEFT, SD_SENSOR, bandOf, deriveRows, summarize, addMonths, oilStatus, parseReceiptText, checkReceiptDate,
     BRANDS: STATION_BRANDS, brandFix, tidyBrand, tidyStreet, splitAddress, hasStreetNumber, cleanStation };
 })(typeof window !== "undefined" ? window : globalThis);
