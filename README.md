@@ -14,7 +14,7 @@ Live at https://fuel.shadyacres.my.
 | `sw.js`, `manifest.webmanifest`, `icons/` | Install-to-home-screen and offline support |
 | `supabase/functions/` | Server functions: `read-receipt` (Claude Haiku 5.5), `notify` (Fastmail warnings), `learn` (the model) |
 | `limitplus1/` | LIMIT+1 Flex Fuel: a branded partner version of the app (its settings in `partner.js`, theme in `partner.css`) |
-| `v49/` | GR Fuel Log 49's `app.js`, `calc.js`, `app.css` and `service.js`, kept as they were. The partner versions, the LIMIT+1 preview and the demos run these, so the version 50 changes never reach them. Don't edit |
+| `v49/` | GR Fuel Log 49's `app.js`, `calc.js`, `app.css` and `service.js`, kept as they were apart from version 51's date fix. The partner versions, the LIMIT+1 preview and the demos run these, so the version 50 changes never reach them. Don't edit |
 | `next/` | Where version 50 was tested. It now forwards to the app and clears its own offline copy |
 | `test/` | Tests for the math, the service schedules, the learning model, the UI and the LIMIT+1 version |
 | `demo/` | The locked demos themselves, one folder per company, written by `node demos/build.js`: the app in that company's look on sample data, with no sign-in and nothing saved. Don't edit by hand |
@@ -80,6 +80,8 @@ the bottom of History, and never asked about on the pump screen.
 2. **A date that doesn't fit the odometer is asked about once:** more miles than a fill dated after it.
 3. **The usual station keeps its place on the shared list** when its receipt names it another way ("EVANSVILLE COSTCO").
 
+The first two are in the partner versions as well (`v49/app.js`).
+
 ## How the learning works
 
 Each fill is a noisy measurement of the E85 strength at the station where it was pumped. The `learn` function
@@ -123,6 +125,7 @@ node test/calc.test.mjs
 node test/v49-calc.test.mjs
 node test/v50.test.js
 node test/v51.test.js
+node test/lp1-dates.test.js
 node --experimental-strip-types test/model.test.ts
 node --experimental-strip-types test/afdc.test.ts
 node --experimental-strip-types test/e85prices.test.ts

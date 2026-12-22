@@ -11,7 +11,7 @@
   const num = C.num;
   const today = () => new Date().toLocaleDateString("en-CA");
   const fmtDate = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
-  const APP_VERSION = 49, APP_DATE = "2026-12-07"; // bump with the ?v= numbers in index.html and sw.js
+  const APP_VERSION = 49, APP_DATE = "2026-12-22"; // bump with the ?v= numbers in index.html and sw.js
   const fmtShort = (d) => { if (!d) return ""; const [y, m, dd] = String(d).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, dd).toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
   const money = (x) => x === null || x === undefined ? "—" : "$" + Number(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const miles = (x) => Math.round(x).toLocaleString("en-US");
@@ -98,6 +98,7 @@
     if (v === "station" && !S.stationId) v = "community";
     S.view = v; S.picker = null;
     if (v === "log" && (!S.form || (!S.form.id && !!S.form.one !== onePump()))) S.form = newForm();
+    freshDate();
     if (v === "community" && !S.community) loadCommunity();
     if (v === "about") loadSummary();
     if (v === "admin") loadAdmin();
@@ -387,7 +388,7 @@
   function blankStop(kind) {
     const s = S.settings, d = defaultStation(kind);
     return { kind, station: d.station, station_id: d.station_id, auto: !!d.station, grade: s.gasGrade, ethanol: kind === "gas" ? null : "", fuelName: "",
-      gallons: "", price: "", total: "", totalManual: false, note: "", noteKind: "", hl: {}, image: null, offerClaude: false, busy: false };
+      gallons: "", price: "", total: "", totalManual: false, note: "", noteKind: "", hl: {}, image: null, offerClaude: false, dateOffer: "", busy: false };
   }
   // In the preview, a new fill starts with the odometer reading that fits the sample log: the last fill plus the miles
   // this tank has gone (the gallons burned to reach today's miles to empty, at the log's own mpg). Owners of the real
@@ -408,7 +409,7 @@
   const inPreview = () => !!(P && P.preview);
   function newForm(fromPlan) {
     const s = S.settings;
-    const f = { id: null, date: today(), odometer: "", dte: "", sensor_before: "", sensor_after: "", full: true, notes: "", target: s.target, plan: null, stops: [blankStop("e85"), blankStop("gas")], confirmDelete: false, error: "" };
+    const f = { id: null, date: today(), autoDate: true, odometer: "", dte: "", sensor_before: "", sensor_after: "", full: true, notes: "", target: s.target, plan: null, stops: [blankStop("e85"), blankStop("gas")], confirmDelete: false, error: "" };
     if (fromPlan) {
       const { as, p, dte, sensor } = currentPlan();
       if (p) { f.dte = String(dte); f.sensor_before = String(sensor); f.plan = { e85: p.e85gal, predicted: C.r1(p.predicted), e85Assumed: Math.round(as.value) }; f.stops[0].note = `Plan: ${p.e85gal.toFixed(1)} gal of E85, then fill to full with gas.`;
@@ -437,9 +438,16 @@
     return [...S.fills].filter((x) => x.id !== f.id && num(x.odometer) !== null && String(x.date) <= String(f.date))
       .sort((a, b) => String(a.date).localeCompare(String(b.date)) || Number(a.odometer) - Number(b.odometer)).pop() || null;
   }
+  // The first fill dated after this one. Its odometer should read higher, or one of the two dates is wrong.
+  function nextFill(f) {
+    return [...S.fills].filter((x) => x.id !== f.id && num(x.odometer) !== null && String(x.date) > String(f.date))
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)) || Number(a.odometer) - Number(b.odometer))[0] || null;
+  }
   function odoCheck(f) {
-    const prev = prevFill(f), odo = num(f.odometer);
-    if (!prev || odo === null) return null;
+    const prev = prevFill(f), next = inPreview() ? null : nextFill(f), odo = num(f.odometer); // the demos' sample log keeps its own check
+    if (odo === null) return null;
+    if (next && odo > Number(next.odometer)) return { ok: false, text: `This fill is dated ${fmtDate(f.date)}, but your ${fmtDate(next.date)} fill has fewer miles (${miles(next.odometer)}). Check the date.` };
+    if (!prev) return null;
     const gap = odo - Number(prev.odometer), at = `${miles(prev.odometer)} mi on ${fmtShort(prev.date)}`;
     if (gap <= 0) return { ok: false, text: `That's not more than your last fill (${at}). Check the reading.` };
     if (gap > ODO_JUMP) return { ok: false, text: `That's ${miles(gap)} mi since your last fill (${at}). Check for an extra digit.` };
@@ -585,6 +593,7 @@
       ${mode !== "off" ? `<input type="file" accept="image/*" capture="environment" id="ph${i}" data-photo="${i}" hidden><input type="file" accept="image/*" id="pl${i}" data-photo="${i}" hidden>
         <div class="row" style="align-items:center"><button type="button" class="btn" data-act="scan" data-i="${i}" ${st.busy ? "disabled" : ""}>${st.busy ? '<span class="spinner"></span>' : icon("camera", 20)}Scan receipt</button><button type="button" class="link" data-act="pickPhoto" data-i="${i}" ${st.busy ? "disabled" : ""}>Choose a photo</button></div>` : ""}
       ${st.note ? `<p class="${st.noteKind === "ok" ? "note-ok" : st.noteKind === "err" ? "note-err" : "note"}" aria-live="polite">${esc(st.note)}</p>` : ""}
+      ${st.dateOffer && st.dateOffer !== S.form.date ? `<button type="button" class="btn" data-act="useReceiptDate" data-i="${i}" style="justify-self:start">Use ${fmtShort(st.dateOffer)}</button>` : ""}
       ${st.offerClaude && claudeOk && st.image ? `<button type="button" class="btn dark" data-act="claudeRead" data-i="${i}" ${st.busy || quota === 0 ? "disabled" : ""}>Read it with Claude <span class="small" style="color:var(--readout-soft)">· ${quota === null ? "" : quota + " left today"}</span></button>` : ""}
     </div>`;
   }
@@ -631,7 +640,8 @@
     if (odo !== null && odo >= 2000000) return fail("Check the odometer reading. It's over 2 million miles.");
     const chk = odo === null ? null : odoCheck(f);
     if (chk && !chk.ok && inPreview()) { const fit = previewOdo(f.dte); return fail(`${chk.text} This demo's numbers follow its sample log${fit ? `, so use a reading like ${miles(Number(fit))}` : ""}.`); }
-    if (chk && !chk.ok && f.odoOk !== odo) { f.odoOk = odo; return fail(`${chk.text} If it's right, tap Save fill again.`); }
+    const asked = `${odo} ${f.date}`; // asked once per reading and date
+    if (chk && !chk.ok && f.odoOk !== asked) { f.odoOk = asked; return fail(`${chk.text} If it's right, tap Save fill again.`); }
     const dte = num(f.dte);
     if (dte !== null && dte < 0) return fail("Miles to empty can't be negative.");
     if (dte !== null && dte >= 1000) return fail("Check the miles to empty. It's 1,000 or more.");
@@ -678,6 +688,18 @@
     const worker = await window.Tesseract.createWorker("eng");
     try { const { data } = await worker.recognize(blob); return data.text || ""; } finally { await worker.terminate(); }
   }
+  // Checks the date read off a receipt against the fill's own date, which is the actual day unless the owner changed it.
+  // The receipt never sets the date: a "12" read as "02" filed December fills in February.
+  // "same" agrees; "recent" is another day the owner may have filled, so it can be offered; "wrong" can't be right: it's
+  // in the future, or over RECEIPT_DAYS back (a misread month moves a date at least 28 days); "none" wasn't read.
+  const RECEIPT_DAYS = 27;
+  function checkReceiptDate(read, formDate, todayStr) {
+    const at = (d) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(d || "")); if (!m) return null; const t = Date.UTC(+m[1], +m[2] - 1, +m[3]); return new Date(t).toISOString().slice(0, 10) === m[0] ? t / 86400000 : null; };
+    const r = at(read), t = at(todayStr), f = at(formDate);
+    if (r === null || t === null) return "none";
+    if (r === f) return "same";
+    return r <= t && (t - r <= RECEIPT_DAYS || (f !== null && Math.abs(f - r) <= RECEIPT_DAYS)) ? "recent" : "wrong";
+  }
   function applyReceipt(i, r, source) {
     const st = S.form.stops[i]; st.hl = {};
     const filled = [];
@@ -700,7 +722,14 @@
     if (g !== null && g > 0 && g < 40) { st.gallons = String(g); st.hl.gallons = 1; filled.push("gallons"); } else st.hl.gallons = "missing";
     if (p !== null && p > 0 && p <= C.MAX_PRICE) { st.price = String(p); st.hl.price = 1; filled.push("price"); }
     if (t !== null && t > 0 && t < 400) { st.total = String(t); st.totalManual = true; st.hl.total = 1; filled.push("total"); }
-    if (i === 0 && !S.form.id && /^\d{4}-\d\d-\d\d$/.test(r.date || "")) S.form.date = r.date;
+    // The fill keeps the actual day. The receipt's date only checks it: another recent day is offered, never set.
+    let dateNote = ""; st.dateOffer = "";
+    if (!S.form.id) {
+      freshDate();
+      const chk = checkReceiptDate(r.date, S.form.date, today()), on = fmtDate(S.form.date);
+      if (chk === "recent") { st.dateOffer = r.date; dateNote = ` The receipt says ${fmtDate(r.date)}; this fill is dated ${on}.`; }
+      else if (chk === "wrong") dateNote = ` The receipt's date read as ${fmtDate(r.date)}. That looks wrong, so this fill stays on ${on}.`;
+    }
     const ok = filled.includes("gallons") && (filled.includes("price") || filled.includes("total"));
     // A station the app filled in (the owner's usual one) gives way to a receipt from somewhere else: only after a read
     // that worked, only for a different brand (the usual station's own receipt keeps it), and only to a station on file
@@ -714,6 +743,7 @@
       } else if (!r.station && filled.includes("fuel") && defaultStation(st.kind).station) Object.assign(st, defaultStation(st.kind), { auto: true });
     }
     st.note = ok ? `${source === "claude" ? "Read by Claude" : "Read on your phone"}. Check the highlighted numbers before saving.` : source === "claude" ? "Claude couldn't read this receipt clearly. Type the numbers in." : "Your phone couldn't read every number on this receipt.";
+    st.note += dateNote;
     st.noteKind = ok ? "ok" : "err";
     return ok;
   }
@@ -762,7 +792,10 @@
     }
     await refreshQuota(); renderStops(); updateDateInput();
   }
-  function updateDateInput() { const d = $("#f-date"); if (d && S.form) d.value = S.form.date; }
+  // A form left open in the background since another day moves to today, unless the owner chose its date.
+  function freshDate() { const f = S.form; if (f && !f.id && f.autoDate && f.date !== today()) { f.date = today(); updateDateInput(); } }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") freshDate(); });
+  function updateDateInput() { const d = $("#f-date"); if (d && S.form) { d.value = S.form.date; updateOdoHint(); } }
 
   // ---------- history ----------
   function vHistory() {
@@ -1737,6 +1770,11 @@
       S.pump.other = null; S.pump.which = "primary"; render();
       toast(`${prev.other.name} removed from the plan.`, "Undo", () => { S.pump.other = prev.other; S.pump.which = prev.which; render(); });
     },
+    useReceiptDate: (el) => {
+      const st = S.form && S.form.stops[Number(el.dataset.i)]; if (!st || !st.dateOffer) return;
+      S.form.date = st.dateOffer; S.form.autoDate = false; S.form.stops.forEach((x) => { x.dateOffer = ""; }); st.note = `This fill is now dated ${fmtDate(S.form.date)}.`; st.noteKind = "ok";
+      renderStops(); updateDateInput();
+    },
     skipAfter: () => { const f = pendingAfter(); if (f) store.set(SK + "skip-after", f.id); render(); },
     moreNumbers: () => { S.moreNumbers = true; render(); },
     svcOpen: (el) => { S.svc = { key: el.dataset.k }; S.oilForm = null; S.remForm = null; render(); window.scrollTo(0, 0); },
@@ -1921,6 +1959,7 @@
     if (el.dataset.f && S.form) {
       S.form[el.dataset.f] = el.type === "checkbox" ? el.checked : el.value;
       if (el.dataset.f === "odometer") { S.form.autoOdo = false; updateOdoHint(); }
+      if (el.dataset.f === "date") { S.form.autoDate = false; updateOdoHint(); }
       if (el.dataset.f === "dte" && S.form.one) {
         if (S.form.autoOdo) { S.form.odometer = previewOdo(S.form.dte); const o = $("#f-odo"); if (o) o.value = S.form.odometer; updateOdoHint(); }
         updateFillEst();
